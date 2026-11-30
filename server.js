@@ -6025,6 +6025,18 @@ app.get('/api/controllo-chiamate', async (req, res) => {
         immobile: conImm.immobile || info.immobile || '',
         fonti: [...new Set(ev.map(e => e.fonte))], eventi: ev };
     });
+    /* richiamato nei giorni dopo? guardo Voice e Giulia fino a oggi */
+    for (const n of numeri) {
+      if (n.stato !== 'perso' && n.stato !== 'breve') continue;
+      const ultimo = n.eventi.filter(e => e.tipo === 'entrata' && (e.esito === 'persa' || e.esito === 'breve')).pop();
+      if (!ultimo || n.chiave.startsWith('?')) continue;
+      const re = new RegExp(n.chiave.split('').join('\\D*') + '$');
+      const dopoV = await ChiamataVoice.findOne({ quando: { $gt: ultimo.quando }, tipo: { $in: ['arrivo', 'uscita'] }, $or: [{ numero: re }, { etichetta: re }] }).sort({ quando: 1 }).lean().catch(() => null);
+      const dopoG = await ChiamataAi.findOne({ telefono: re, durataSecondi: { $gte: 25 }, $or: [{ inizio: { $gt: ultimo.quando } }, { inizio: null, createdAt: { $gt: ultimo.quando } }] }).sort({ createdAt: 1 }).lean().catch(() => null);
+      const quando = [dopoV && dopoV.quando, dopoG && (dopoG.inizio || dopoG.createdAt)].filter(Boolean).sort((x, y) => x - y)[0];
+      if (quando) { n.stato = 'ok'; n.nota = 'Richiamato il ' + new Date(quando).toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + (dopoV ? ' (Voice)' : ' (Giulia)'); }
+    }
+    numeri.forEach(n => { const p = String(n.nome || '').split(' · ')[0]; n.nome = nomeVuotoRichiesta(p) ? '' : p; });
     const peso = { perso: 0, breve: 1, controlla: 2, ok: 3 };
     numeri.sort((x, y) => (peso[x.stato] - peso[y.stato]) || (y.eventi[y.eventi.length - 1].quando - x.eventi[x.eventi.length - 1].quando));
     res.status(200).json({ giorno, fonti, numeri, totali: {
