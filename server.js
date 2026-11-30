@@ -5806,7 +5806,19 @@ function _ccHttpsJson(opzioni, corpo) {
   });
 }
 /* Zadarma: firma = base64( hex( HMAC-SHA1( metodo + parametri + md5(parametri), segreto ) ) ) */
+/* Zadarma concede poche richieste al minuto: tengo il risultato 5 minuti per
+   giorno e, se risponde "troppe richieste", riuso l'ultimo buono */
+const _ccZadarmaCache = {};
 async function _ccZadarma(inizio, fine) {
+  const k = inizio.toISOString();
+  const c = _ccZadarmaCache[k];
+  if (c && Date.now() - c.t < 5 * 60000) return c.v;
+  const v = await _ccZadarmaVero(inizio, fine);
+  if (v.errore && /429/.test(v.errore) && c) return Object.assign({}, c.v, { nota: 'dati di ' + Math.round((Date.now() - c.t) / 60000) + ' min fa' });
+  if (!v.errore) _ccZadarmaCache[k] = { t: Date.now(), v };
+  return v;
+}
+async function _ccZadarmaVero(inizio, fine) {
   const key = process.env.ZADARMA_KEY, seg = process.env.ZADARMA_SECRET;
   if (!key || !seg) return { collegato: false, chiamate: [] };
   const fmt = d => d.toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).replace('T', ' ').slice(0, 19);
@@ -5882,6 +5894,22 @@ async function _ccIdealista(giorno) {
   } catch (e) { return { ok: false, errore: e.message, chiamate: [] }; }
 }
 
+/* prova Zadarma: risposta grezza (troncata) dei due metodi statistici per un giorno */
+app.get('/api/controllo-chiamate/zadarma-prova', async (req, res) => {
+  try {
+    const key = process.env.ZADARMA_KEY, seg = process.env.ZADARMA_SECRET;
+    if (!key || !seg) return res.json({ collegato: false });
+    const cr = require('crypto');
+    const g = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.giorno || '')) ? req.query.giorno : new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+    const metodo = req.query.metodo === 'pbx' ? '/v1/statistics/pbx/' : req.query.metodo === 'info' ? '/v1/info/balance/' : '/v1/statistics/';
+    const par = metodo.includes('balance') ? {} : { start: g + ' 00:00:00', end: g + ' 23:59:59' };
+    const qs = Object.keys(par).sort().map(k => encodeURIComponent(k) + '=' + encodeURIComponent(par[k]).replace(/%20/g, '+')).join('&');
+    const firma = Buffer.from(cr.createHmac('sha1', seg).update(metodo + qs + cr.createHash('md5').update(qs).digest('hex')).digest('hex')).toString('base64');
+    const testo = await new Promise((ok, ko) => { const r = https.request({ hostname: 'api.zadarma.com', path: metodo + (qs ? '?' + qs : ''), method: 'GET', headers: { Authorization: key + ':' + firma } },
+      x => { let d = ''; x.on('data', p => d += p); x.on('end', () => ok(x.statusCode + ' ' + d)); }); r.on('error', ko); r.end(); });
+    res.json({ metodo, risposta: testo.slice(0, 3000) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
 app.get('/api/controllo-chiamate', async (req, res) => {
   try {
     const giorno = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.giorno || '')) ? String(req.query.giorno) : _ccGiornoRoma(new Date());
