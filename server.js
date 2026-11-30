@@ -5830,7 +5830,7 @@ async function _ccZadarmaVero(inizio, fine) {
   };
   const out = [];
   let errore = '';
-  for (const metodo of ['/v1/statistics/pbx/', '/v1/statistics/']) {
+  for (const metodo of ['/v1/statistics/']) {   // il centralino (pbx) non lo usiamo: e il limite di Zadarma e' stretto
     try {
       const j = await chiama(metodo, { start: fmt(inizio), end: fmt(fine) });
       (j.stats || []).forEach(s => out.push({
@@ -6004,17 +6004,25 @@ app.get('/api/controllo-chiamate', async (req, res) => {
     /* 5. Zadarma */
     const zd = await _ccZadarma(inizio, fine);
     const zdGiorno = zd.chiamate.filter(z => delGiorno(z.quando));
-    fonti.zadarma = { ok: zd.collegato && !zd.errore, collegato: zd.collegato, chiamate: zdGiorno.length,
+    fonti.zadarma = { ok: zd.collegato && !zd.errore, collegato: zd.collegato, chiamate: zdGiorno.length, nota: 'solo chiamate in uscita (richiamate di Giulia)',
       errore: !zd.collegato ? 'non collegato: servono ZADARMA_KEY e ZADARMA_SECRET su Render' : zd.errore || '' };
 
     /* Zadarma: le chiamate entrate sul numero di Giulia che Giulia non ha preso */
     const giuliaEntrate = eventi.filter(e => e.fonte === 'giulia');
+    /* Zadarma registra solo le chiamate in USCITA dal 02 9994 8350 (le
+       richiamate di Giulia): servono a vedere se la richiamata e' partita e
+       se il cliente ha risposto. Le entrate qui non compaiono. */
+    const nostro = c => _ccChiave(c) === _ccChiave('0299948350');
     zdGiorno.forEach(z => {
-      const num = _ccCifre(z.da).length >= 8 ? z.da : z.a;
-      const trovata = giuliaEntrate.some(e => _ccChiave(e.numero) === _ccChiave(num) && Math.abs(e.quando - z.quando) < 5 * 60000);
-      if (trovata) return;
-      eventi.push({ quando: z.quando, numero: num, fonte: 'zadarma', tipo: 'entrata', secondi: z.secondi,
-        esito: z.secondi >= 25 ? 'risposta' : 'persa', testo: 'Zadarma · ' + (z.esito || '?') + ' · ' + z.secondi + ' sec · Giulia non risulta' });
+      const uscita = nostro(z.da);
+      const num = uscita ? z.a : z.da;
+      if (!_ccCifre(num) || nostro(num)) return;
+      const gia = giuliaEntrate.some(e => _ccChiave(e.numero) === _ccChiave(num) && Math.abs(e.quando - z.quando) < 5 * 60000);
+      if (gia) return;
+      const risposto = /answered/i.test(z.esito) && z.secondi > 0;
+      eventi.push({ quando: z.quando, numero: num, fonte: 'zadarma', tipo: uscita ? 'uscita' : 'entrata', secondi: z.secondi,
+        esito: risposto ? (z.secondi >= 25 ? 'presa' : 'breve') : (uscita ? 'breve' : 'persa'),
+        testo: 'Zadarma · ' + (uscita ? 'chiamata in uscita' : 'in entrata') + ' · ' + (risposto ? 'risposto ' + z.secondi + ' sec' : (z.esito || 'senza risposta')) + ' · Giulia non la registra' });
     });
 
     /* Per numero */
@@ -13196,7 +13204,16 @@ async function salutoRichiamata(telefono, rifScelto) {
   const [cen, bd] = await Promise.all([
     Centralino.find({ telefonoCliente: re, createdAt: { $gte: dal } }).sort({ createdAt: -1 }).limit(10).lean(),
     BancaDati.find({ telefono: re, createdAt: { $gte: dal } }).sort({ createdAt: -1 }).limit(10).lean()]);
-  if (!cen.length && !bd.length) return { trovato: false, conosciuto: false };
+  if (!cen.length && !bd.length) {
+    /* non e' nel Centralino ne' in Banca Dati: va bene lo stesso se ci ha
+       chiamato davvero (Google Voice o Giulia) o se arriva dal Controllo
+       Chiamate con l'immobile del portale */
+    const reV = new RegExp(cifre.split('').join('\\D*') + '$');
+    const [v, a] = await Promise.all([
+      ChiamataVoice.findOne({ quando: { $gte: dal }, tipo: { $in: ['arrivo', 'persa'] }, $or: [{ numero: reV }, { etichetta: reV }] }).lean().catch(() => null),
+      ChiamataAi.findOne({ telefono: reV, createdAt: { $gte: dal } }).lean().catch(() => null)]);
+    if (!v && !a && !String(rifScelto || '').trim()) return { trovato: false, conosciuto: false };
+  }
   let nome = '';
   const b = bd.find(x => x.nomeCognome && !/senza nome|^chiamata/i.test(x.nomeCognome));
   if (b) nome = b.nomeCognome;
@@ -13242,7 +13259,7 @@ app.post('/api/voce/richiama', async (req, res) => {
     if (_ultimeRichiamate[cifre] && Date.now() - _ultimeRichiamate[cifre] < 2 * 3600000 && !(req.body && req.body.forza))
       return res.status(429).json({ error: 'Questo numero è già stato richiamato nelle ultime 2 ore' });
     const info = await salutoRichiamata(tel, req.body && req.body.immobile);
-    if (!info || !info.trovato) return res.status(404).json({ error: 'Numero non presente nel CRM degli ultimi 30 giorni' });
+    if (!info || !info.trovato) return res.status(404).json({ error: 'Questo numero non ci ha chiamato negli ultimi 30 giorni (né nel CRM, né su Voice, né a Giulia)' });
     const saluto = testoSalutoRichiamata(info);
     const corpo = JSON.stringify({
       agent_id: GIULIA_AGENTE, agent_phone_number_id: GIULIA_NUMERO_ID, to_number: tel,
