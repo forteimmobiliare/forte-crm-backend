@@ -1039,6 +1039,7 @@ const ValutazioneSchema = new mongoose.Schema({
   valoreMinimo: { type: String, default: '' },
   valoreMassimo: { type: String, default: '' },
   valoreAlMq: { type: String, default: '' },
+  acquisto: { type: String, default: '' },          // ultimo acquisto (data, prezzo) letto dall'atto
   /* Campi che arrivano dall'Opportunity quando la Cdv è "Fatta": la valutazione
      eredita i dati del lead così non si riscrivono a mano. */
   nome: { type: String, default: '' },
@@ -19041,9 +19042,46 @@ function rvLocali(r) {
 }
 
 /* ---------------------------------------------------------------- costruzione del report */
+/* File della valutazione (planimetrie colorate, APE, foto): stanno in una
+   raccolta a parte così l'elenco Valutazioni del CRM resta leggero.
+   POST /api/valutazioni/:id/file  { tipo:'planimetria'|'ape'|'foto', titolo, mime, dati(base64), ordine }
+   GET  /api/valutazioni/:id/file  (elenco senza i dati)
+   GET  /report-valutazione/file/:fid  (l'immagine)
+   DELETE /api/valutazioni/:id/file/:fid */
+const FileValutazione = mongoose.models.FileValutazione || mongoose.model('FileValutazione', new mongoose.Schema({
+  valutazioneId: { type: String, index: true }, tipo: { type: String, default: 'planimetria' }, titolo: { type: String, default: '' },
+  mime: { type: String, default: 'image/jpeg' }, dati: { type: String, default: '' }, ordine: { type: Number, default: 0 }
+}, { timestamps: true }));
+app.get('/api/valutazioni/:id/file', async (req, res) => {
+  try { res.json(await FileValutazione.find({ valutazioneId: req.params.id }, { dati: 0 }).sort({ ordine: 1, createdAt: 1 }).lean()); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/valutazioni/:id/file', express.json({ limit: '15mb' }), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const dati = String(b.dati || '').replace(/^data:[^,]+,/, '');
+    if (!dati) return res.status(400).json({ error: 'manca il file' });
+    const f = await new FileValutazione({ valutazioneId: req.params.id, tipo: b.tipo || 'planimetria', titolo: b.titolo || '', mime: b.mime || 'image/jpeg', dati, ordine: Number(b.ordine) || 0 }).save();
+    res.status(201).json({ _id: f._id, tipo: f.tipo, titolo: f.titolo });
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+app.delete('/api/valutazioni/:id/file/:fid', async (req, res) => {
+  try { await FileValutazione.deleteOne({ _id: req.params.fid, valutazioneId: req.params.id }); res.json({ status: 'success' }); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+app.get('/report-valutazione/file/:fid', async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(req.params.fid)) return res.status(400).end();
+    const f = await FileValutazione.findById(req.params.fid).lean();
+    if (!f) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=86400'); res.type(f.mime || 'image/jpeg').send(Buffer.from(f.dati, 'base64'));
+  } catch (err) { res.status(500).end(); }
+});
+
 async function costruisciReportValutazione(id) {
   const v = await Valutazione.findById(id).lean();
   if (!v) return null;
+  const fileV = await FileValutazione.find({ valutazioneId: String(id) }, { dati: 0 }).sort({ ordine: 1, createdAt: 1 }).lean().catch(() => []);
   const { n, esc } = RV;
   const comuneNome = String(v.comune || '').trim();
   const cc = rvNorm(comuneNome);
@@ -19217,11 +19255,30 @@ async function costruisciReportValutazione(id) {
   riga('Riscaldamento', v.riscaldamento); riga('Infissi', v.infissi);
   riga('Pertinenze e accessori', [v.pertinenze, v.accessori].filter(Boolean).join(' · '));
   riga('Spese condominiali', v.speseCondominiali); riga('Dati catastali', v.identificativi); riga('Rendita catastale', v.rendita);
-  riga('Classe energetica', v.ape); riga('Occupazione', v.occupazione);
+  riga('Classe energetica', v.ape); riga('Occupazione', v.occupazione); riga('Ultimo acquisto', v.acquisto);
   const introCasa = v.notaZona || v.noteContesto
     ? esc(v.notaZona || v.noteContesto)
     : `${Questa.replace('Questo', 'Si tratta di un').replace('Questa', 'Si tratta di una').replace(/^Si tratta di una casa/, 'Si tratta di una casa')} ${mq ? 'di circa ' + n(mq) + ' m² ' : ''}a ${esc(titoloComune)}${indirizzo ? ', in ' + esc(indirizzo) : ''}. Qui sotto i dati che usiamo per la valutazione: quelli mancanti vanno confermati al sopralluogo.`;
   sezioni.push(card("L'immobile", introCasa, `<div class="kv">${kv.join('')}</div>`));
+  /* 1b. Planimetrie (colorate) e APE, se caricate nella valutazione */
+  const plan = fileV.filter(f => f.tipo === 'planimetria');
+  if (plan.length) {
+    const fig = (f) => `<figure class="plan"><img src="/report-valutazione/file/${f._id}" alt="${esc(f.titolo)}"><figcaption>${esc(f.titolo)}</figcaption></figure>`;
+    sezioni.push(card('Le planimetrie', `Le planimetrie catastali, con gli ambienti colorati per leggerle a colpo d’occhio. Sono le schede depositate al Catasto: fanno fede per la vendita.`,
+      fig(plan[0]), 'plancard'));
+    if (plan.length > 1) sezioni.push(card('Le pertinenze', 'Le altre unità che si vendono insieme alla casa.', `<div class="plan2">${plan.slice(1).map(fig).join('')}</div>`, 'plancard'));
+  }
+  const apeF = fileV.filter(f => f.tipo === 'ape');
+  const apeClasse = (/\b(A4|A3|A2|A1|[A-G])\b/.exec(String(v.ape || '')) || [])[1] || '';
+  if (apeClasse || apeF.length) {
+    const scala = ['A4', 'A3', 'A2', 'A1', 'B', 'C', 'D', 'E', 'F', 'G'];
+    const colori = ['#0a7a3c', '#14903f', '#2aa344', '#5cb648', '#a6c93a', '#f2d22e', '#f4a523', '#ec7a23', '#e0452b', '#c41f2a'];
+    const barre = scala.map((c, i) => `<div class="ape-b${c === apeClasse ? ' su' : ''}" style="width:${34 + i * 6.5}%;background:${colori[i]}"><span>${c}</span>${c === apeClasse ? '<em>◀ questa casa</em>' : ''}</div>`).join('');
+    const dettagli = String(v.ape || '').split('·').map(x => x.trim()).filter(x => x && !/^classe\s/i.test(x));
+    const corpo = `<div class="ape-g"><div class="ape-scala">${barre}</div><div class="ape-txt">${apeClasse ? `<div class="ape-cl">Classe <b>${esc(apeClasse)}</b></div>` : ''}${dettagli.length ? '<ul>' + dettagli.map(d => `<li>${esc(d)}</li>`).join('') + '</ul>' : ''}<p class="tabnote">Più la classe è alta, meno si spende per scaldare la casa: per chi compra è un costo in meno ogni mese e, con il mutuo, può valere un tasso più basso («mutui green»).</p></div></div>`
+      + (apeF.length ? `<div class="ape-doc">${apeF.map(f => `<img src="/report-valutazione/file/${f._id}" alt="${esc(f.titolo)}">`).join('')}</div>` : '');
+    sezioni.push(card('Attestato di prestazione energetica (APE)', apeClasse ? `${Questa} è in classe energetica <b>${esc(apeClasse)}</b>.` : '', corpo, apeF.length ? 'plancard' : ''));
+  }
 
   /* 2. Il comune in numeri */
   if (dc) {
@@ -19990,6 +20047,16 @@ const RV_CSS = `<style>
   .piede{text-align:center;color:var(--mut);font-size:12px;margin-top:26px;line-height:1.8}
   .piede b{color:var(--pet)}
   .chart{margin-top:10px}
+  figure.plan{margin:10px 0 0;text-align:center}figure.plan img{max-width:100%;max-height:640px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  figure.plan figcaption{font-size:12px;color:var(--mut,#6b7a80);margin-top:6px}
+  .plan2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.plan2 img{max-height:360px}
+  .ape-g{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;margin-top:8px}
+  .ape-b{position:relative;height:22px;margin:3px 0;border-radius:0 12px 12px 0;color:#fff;font-weight:800;font-size:12px;line-height:22px;padding-left:10px;opacity:.55}
+  .ape-b.su{opacity:1;outline:2px solid var(--pet);outline-offset:1px}.ape-b em{position:absolute;left:calc(100% + 8px);top:0;color:var(--pet);font-style:normal;white-space:nowrap;font-size:11px}
+  .ape-cl{font-size:15px;color:var(--pet)}.ape-cl b{font-size:34px;margin-left:6px}
+  .ape-txt ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.6}
+  .ape-doc{margin-top:16px;text-align:center}.ape-doc img{max-width:100%;max-height:520px;border:1px solid var(--line);border-radius:8px}
+  @media (max-width:700px){.plan2,.ape-g{grid-template-columns:1fr}}
   .chart svg{display:block}
   .sub{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--pet);font-weight:800;margin:20px 0 4px}
   .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
