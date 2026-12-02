@@ -19247,7 +19247,7 @@ async function costruisciReportValutazione(id) {
   const kv = [];
   const riga = (k, val) => { if (val && String(val).trim()) kv.push(`<div class="k">${k}</div><div class="val">${esc(val)}</div>`); };
   riga('Indirizzo', indirizzoCompleto);
-  riga('Tipologia', v.tipologia || v.tipologiaContesto);
+  riga('Tipologia', String(v.tipologia || v.tipologiaContesto || '').replace(/\s*standard\b/i, '').trim());   // "Appartamento standard" è una voce interna del CRM: nel report basta "Appartamento"
   riga('Superficie commerciale', mq ? n(mq) + ' m²' : '');
   riga('Locali', v.locali); riga('Bagni', v.bagni); riga('Piano', [v.piano, (/^(true|s[iì])$/i.test(String(v.piuLivelli || '')) ? 'su più livelli' : '')].filter(Boolean).join(' · '));
   riga('Ascensore', v.ascensore); riga('Esposizione', v.esposizione);
