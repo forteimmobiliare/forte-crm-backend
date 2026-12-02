@@ -19098,7 +19098,7 @@ async function costruisciReportValutazione(id) {
 
 
   /* ---------- paese e zona: la zona si legge dai titoli degli annunci ("…, San Domenico, Legnano") */
-  const zonaDaTitolo = (t) => { const pz = String(t || '').split(',').map(x => x.trim()).filter(Boolean); return pz.length >= 3 && !/^\d/.test(pz[pz.length - 2]) && rvNorm(pz[pz.length - 1]) === cc ? pz[pz.length - 2] : ''; };
+  const zonaDaTitolo = (t) => { const pz = String(t || '').split(',').map(x => x.trim()).filter(Boolean); return pz.length >= 3 && !/^(\d|s\.?n\.?c\.?$)/i.test(pz[pz.length - 2]) && rvNorm(pz[pz.length - 1]) === cc ? pz[pz.length - 2] : ''; };
   const chiaveVia = (x) => rvNorm(String(x || '').split(',')[0]).replace(/\b\d+[a-z]?\b/g, '').replace(/^(via|viale|piazza|piazzale|corso|vicolo|largo|strada|v\.le|p\.za)\s+/, '').replace(/\s+/g, ' ').trim();
   const zoneVie = {}, zoneUltima = {};
   const conta = (o, k, z) => { if (!k) return; o[k] = o[k] || {}; o[k][z] = (o[k][z] || 0) + 1; };
