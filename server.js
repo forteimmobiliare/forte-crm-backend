@@ -19716,7 +19716,8 @@ async function costruisciReportValutazione(id) {
       <div class="imp"><div class="ic">✦</div><b>Tutte le proposte insieme</b><span>La Sessione Proposte mette gli acquirenti in competizione.</span></div>
     </div>`));
 
-  const cons = consulenti.find(c => c.utente === v.consulente) || null;
+  const consRaw = consulenti.find(c => c.utente === v.consulente) || null;
+  const cons = consRaw ? { ...consRaw, nomeCognome: String(consRaw.nomeCognome || '').replace(/(^|[\s'-])([a-zà-ù])/g, (m, x, y) => x + y.toUpperCase()) } : null;
   const fotoCons = cons && /^https?:\/\//.test(cons.fotoProfilo || '') ? cons.fotoProfilo : '';
   const firma = cons ? `<br>Il tuo consulente: <b>${esc(cons.nomeCognome)}</b>${(cons.telefonoPubblico || cons.telefono) ? ' · ' + esc(cons.telefonoPubblico || cons.telefono) : ''}` : '';
 
