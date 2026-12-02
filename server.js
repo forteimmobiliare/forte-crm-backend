@@ -13066,8 +13066,11 @@ function quandoEventoIt(oh) {
   const orario = String(oh.orario || '').replace(/\s*-\s*/, '–').trim();
   return GIORNI_IT[d.getUTCDay()] + ' ' + (+m[3]) + ' ' + MESI_IT[+m[2] - 1] + (orario ? ', ' + orario : '');
 }
+const CONSULENTI_DONNE = ['daniela.barengo', 'arianna.mazzeo'];
 function messaggioPresaInCarico(nomeCliente, cons, inc, oh, linkPrenota) {
-  const nome = nomeNelSaluto(nomeCliente);
+  // "Chiamata +39..." (chiamata senza nome) o un numero al posto del nome: nessun nome nel saluto
+  const nome = /^chiamata\b|^[+\d\s().-]+$/i.test(String(nomeCliente || '').trim()) ? '' : nomeNelSaluto(nomeCliente);
+  const donna = CONSULENTI_DONNE.includes(String((cons && cons.utente) || '').trim());
   const utente = String((cons && cons.utente) || '').trim();
   const delBroker = utente === BROKER_WHATSAPP;
   const soloPresa = CONSULENTI_SOLO_PRESA_IN_CARICO.includes(utente);
@@ -13091,14 +13094,13 @@ function messaggioPresaInCarico(nomeCliente, cons, inc, oh, linkPrenota) {
                 : ' Seguo io personalmente questo immobile: vuole fissare un appuntamento per vederlo?';
     return t;
   }
-  t += ' La ricontatterà a breve ' + chi + ', il consulente incaricato.';
+  t += ' La ricontatterà a breve ' + chi + (donna ? ', la consulente incaricata.' : ', il consulente incaricato.');
   if (soloPresa) return t;
   const wa = linkWhatsappConsulente(cons);
   if (wa) {
     const primo = chi.split(/\s+/)[0];
-    const msg = 'Buongiorno ' + primo + ', sono ' + (nome || 'un cliente') +
-      '. Avrei bisogno di maggiori informazioni sull\'immobile' + (rif || dove ? ' ' + [rif, dove].filter(Boolean).join(' — ') : '') + '.';
-    t += ' Se preferisce scrivergli subito, tocchi qui: ' + wa + '?text=' +
+    const msg = 'Buongiorno ' + primo + (nome ? ', sono ' + nome + '. Avrei' : ', avrei') + ' bisogno di maggiori informazioni sull\'immobile' + (rif || dove ? ' ' + [rif, dove].filter(Boolean).join(' — ') : '') + '.';
+    t += ' Se preferisce ' + (donna ? 'scriverle' : 'scrivergli') + ' subito, tocchi qui: ' + wa + '?text=' +
       encodeURIComponent(msg).replace(/'/g, '%27').replace(/\./g, '%2E');   // apostrofi e punti rompono il link su WhatsApp
   }
   return t + evento;
