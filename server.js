@@ -19847,7 +19847,7 @@ ${RV_CSS}
     <div class="cover-bottom">
       <div class="cb-l">
         <div class="e">Immobile</div>
-        <div class="v">${esc(v.tipologia || 'Immobile')} · ${esc(indirizzoCompleto)}</div>
+        <div class="v">${esc(String(v.tipologia || '').replace(/\s*standard\b/i, '').trim() || 'Immobile')} · ${esc(indirizzoCompleto)}</div>
         <div class="cb-row">
           ${cliente ? `<div><div class="e">Preparata per</div><div class="v2">${esc(cliente)}</div></div>` : ''}
           <div><div class="e">Data</div><div class="v2">${dataIt}</div></div>
