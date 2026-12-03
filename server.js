@@ -550,6 +550,7 @@ const Centralino = mongoose.model('Centralino', CentralinoSchema);
    e gestibile anche manualmente.
 ========================================== */
 const BancaDatiSchema = new mongoose.Schema({
+  presaInCaricoIl: { type: String, default: '' },   // WhatsApp automatico di presa in carico (da Alessandro) mandato il... la richiesta resta Da Fix per il consulente
   codicePrenota: { type: String, default: '' },   // codice del link Evento Casa Forte personale (prenotazione gia' compilata)
   consulente: { type: String, default: '' },   // username del consulente a cui e' assegnata la riga
   nomeCognome: { type: String, required: true },
@@ -13044,6 +13045,20 @@ app.post('/api/banca-dati/:id/primo-contatto', async (req, res) => {
     if (!r) return res.status(404).json({ error: 'Richiesta non trovata' });
     const oggi = oggiInItalia();
     let cambiato = false;
+    /* Richiesta di un ALTRO consulente: il WhatsApp e' solo la "presa in carico"
+       mandata da Alessandro. Lo stato resta "Da Fix" (il consulente la deve
+       ancora lavorare e la cerca li', nel CRM e nell'app: dal 2/12 le vedeva
+       sparire in "In Attesa"); si segna solo presaInCaricoIl, che la toglie
+       dalla coda del WhatsApp. */
+    if (String(r.consulente || '').trim() !== BROKER_WHATSAPP) {
+      if (!r.presaInCaricoIl) {
+        r.presaInCaricoIl = oggi;
+        const nota = 'WhatsApp presa in carico (da Alessandro) il ' + _dataIta(oggi);
+        r.feedbackContatto = r.feedbackContatto ? (r.feedbackContatto + ' · ' + nota) : nota;
+        await r.save();
+      }
+      return res.status(200).json({ status: 'success', statoAdvFix: r.statoAdvFix, cambiato: false, presaInCarico: true });
+    }
     if (!r.statoAdvFix || r.statoAdvFix === 'Da Fix') { r.statoAdvFix = 'In Attesa senza risposta'; cambiato = true; }
     r.dataUltimoContatto = oggi;
     if (cambiato) {
@@ -13167,6 +13182,7 @@ app.get('/api/whatsapp-richieste/coda', async (req, res) => {
     const richieste = await BancaDati.find({
       createdAt: { $gte: new Date(dal + 'T00:00:00+01:00') },
       statoAdvFix: { $in: ['Da Fix', '', null] },
+      presaInCaricoIl: { $in: ['', null] },   // presa in carico gia' mandata: resta Da Fix ma non si riscrive
       nonContattare: { $ne: true }
     }).sort({ createdAt: 1 }).lean();
     const consulenti = await Consulente.find({}).lean();
