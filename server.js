@@ -20480,7 +20480,7 @@ async function waAvvia() {
         if (!auth.creds.registered) {
           // QR scaduto senza essere inquadrato: non ne genero altri all'infinito
           WA.stato = 'spento'; WA.qr = null; WA.qrImg = null;
-          WA.errore = 'QR scaduto: premi di nuovo "Collega".';
+          WA.errore = 'QR scaduto: premi di nuovo "Collega".' + (codice ? ' (codice ' + codice + ')' : '');
           return;
         }
         WA.tentativi++;
@@ -20640,7 +20640,14 @@ app.get('/api/wa/ping', async (req, res) => {
 });
 app.get('/api/wa/stato', waAuth, (req, res) => res.json(waStatoPubblico()));
 app.post('/api/wa/collega', waAuth, async (req, res) => {
-  try { await waAvvia(); res.json(waStatoPubblico()); } catch (e) { res.status(500).json({ error: e.message }); }
+  try {
+    if (WA.stato !== 'connesso' && WA.stato !== 'qr' && !WA.avviando) {
+      // se il telefono non e' collegato riparto da una sessione pulita (una a meta' blocca il QR)
+      const c = await WaAuth.findById('creds').lean();
+      if (!c || !/"registered":true/.test(c.dati || '')) await WaAuth.deleteMany({});
+    }
+    await waAvvia(); res.json(waStatoPubblico());
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.post('/api/wa/scollega', waAuth, async (req, res) => {
   try {
