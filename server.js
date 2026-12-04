@@ -20210,7 +20210,8 @@ async function waStatoAuthMongo(B) {
         if (ops.length) await WaAuth.bulkWrite(ops, { ordered: false });
       }
     },
-    salvaCreds: () => WaAuth.updateOne({ _id: 'creds' }, { $set: { dati: serial(creds) } }, { upsert: true })
+    salvaCreds: () => (WA.scritture = (WA.scritture || Promise.resolve()).catch(() => {})
+      .then(() => WaAuth.updateOne({ _id: 'creds' }, { $set: { dati: serial(creds) } }, { upsert: true })))
   };
 }
 
@@ -20426,12 +20427,16 @@ async function waAvvia() {
     const creaSocket = B.default || B.makeWASocket;
     const pino = (await import('pino')).default;
     const logger = pino({ level: 'silent' });
-    const auth = await waStatoAuthMongo(B);
+    // le chiavi restano in memoria tra un riavvio e l'altro della connessione (dopo il QR WhatsApp
+    // chiede subito di ripartire: rileggerle dal database, ancora non aggiornato, faceva ricomparire il QR)
+    if (!WA.auth) WA.auth = await waStatoAuthMongo(B);
+    const auth = WA.auth;
+    if (!WA.chiavi) WA.chiavi = B.makeCacheableSignalKeyStore(auth.keys, logger);
     let version;
     try { ({ version } = await B.fetchLatestBaileysVersion()); } catch (e) { /* uso quella della libreria */ }
     const sock = creaSocket({
       version,
-      auth: { creds: auth.creds, keys: B.makeCacheableSignalKeyStore(auth.keys, logger) },
+      auth: { creds: auth.creds, keys: WA.chiavi },
       logger,
       // (provato "Desktop" + storico completo: WhatsApp chiude prima del QR, codice 428)
       browser: ['Forte CRM', 'Chrome', '1.0'],
@@ -20467,6 +20472,7 @@ async function waAvvia() {
         if (codice === R.loggedOut) {
           // scollegato dal telefono (o sessione buttata da WhatsApp): serve un QR nuovo
           await WaAuth.deleteMany({}).catch(() => {});
+          WA.auth = null; WA.chiavi = null;
           WA.stato = 'scollegato'; WA.qr = null; WA.qrImg = null; WA.numero = null;
           WA.errore = 'WhatsApp ha scollegato questo dispositivo: rifai il QR.';
           waAvvisaBroker('⚠️ <b>WhatsApp scollegato dal CRM.</b>\nRicollegalo: CRM ➔ Messaggi ➔ WhatsApp ➔ Collega (QR dal telefono).');
@@ -20485,7 +20491,7 @@ async function waAvvia() {
         }
         if (!auth.creds.registered && !auth.creds.me) {
           // QR scaduto senza essere inquadrato: non ne genero altri all'infinito
-          WA.stato = 'spento'; WA.qr = null; WA.qrImg = null;
+          WA.stato = 'spento'; WA.qr = null; WA.qrImg = null; WA.auth = null; WA.chiavi = null;
           WA.errore = 'QR scaduto: premi di nuovo "Collega".' + (codice ? ' (codice ' + codice + ')' : '');
           return;
         }
@@ -20650,7 +20656,7 @@ app.post('/api/wa/collega', waAuth, async (req, res) => {
     if (WA.stato !== 'connesso' && WA.stato !== 'qr' && !WA.avviando) {
       // se il telefono non e' collegato riparto da una sessione pulita (una a meta' blocca il QR)
       const c = await WaAuth.findById('creds').lean();
-      if (!c || !/"registered":true|"me":\{/.test(c.dati || '')) await WaAuth.deleteMany({});
+      if (!(WA.auth && WA.auth.creds && WA.auth.creds.me) && (!c || !/"registered":true|"me":\{/.test(c.dati || ''))) { await WaAuth.deleteMany({}); WA.auth = null; WA.chiavi = null; }
     }
     await waAvvia(); res.json(waStatoPubblico());
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -20661,6 +20667,7 @@ app.post('/api/wa/scollega', waAuth, async (req, res) => {
     if (WA.sock) await WA.sock.logout().catch(() => {});
     WA.sock = null;
     await WaAuth.deleteMany({});
+    WA.auth = null; WA.chiavi = null;
     Object.assign(WA, { stato: 'spento', qr: null, qrImg: null, numero: null, nome: null, dal: null, errore: null });
     res.json(waStatoPubblico());
   } catch (e) { res.status(500).json({ error: e.message }); }
