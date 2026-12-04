@@ -20477,7 +20477,13 @@ async function waAvvia() {
           WA.stato = 'spento'; WA.errore = 'Sessione presa da un\'altra copia del server.';
           return;
         }
-        if (!auth.creds.registered) {
+        if (codice === (R.restartRequired || 515)) {
+          // dopo aver inquadrato il QR WhatsApp chiede di ripartire: e' il passo finale del collegamento
+          WA.stato = 'in collegamento'; WA.qr = null; WA.qrImg = null; WA.errore = null;
+          setTimeout(() => { if (!WA.fermato && !WA.sock) waAvvia().catch(e => { WA.errore = e.message; }); }, 300);
+          return;
+        }
+        if (!auth.creds.registered && !auth.creds.me) {
           // QR scaduto senza essere inquadrato: non ne genero altri all'infinito
           WA.stato = 'spento'; WA.qr = null; WA.qrImg = null;
           WA.errore = 'QR scaduto: premi di nuovo "Collega".' + (codice ? ' (codice ' + codice + ')' : '');
@@ -20527,7 +20533,7 @@ async function waAvvia() {
 mongoose.connection.once('open', async () => {
   try {
     const c = await WaAuth.findById('creds').lean();
-    if (c && /"registered":true/.test(c.dati || '')) setTimeout(() => waAvvia(), 8000);
+    if (c && /"registered":true|"me":\{/.test(c.dati || '')) setTimeout(() => waAvvia(), 8000);
   } catch (e) { console.error('WhatsApp: controllo sessione salvata fallito', e.message); }
 });
 /* quando Render spegne questa copia chiudo la connessione senza scollegare il telefono */
@@ -20644,7 +20650,7 @@ app.post('/api/wa/collega', waAuth, async (req, res) => {
     if (WA.stato !== 'connesso' && WA.stato !== 'qr' && !WA.avviando) {
       // se il telefono non e' collegato riparto da una sessione pulita (una a meta' blocca il QR)
       const c = await WaAuth.findById('creds').lean();
-      if (!c || !/"registered":true/.test(c.dati || '')) await WaAuth.deleteMany({});
+      if (!c || !/"registered":true|"me":\{/.test(c.dati || '')) await WaAuth.deleteMany({});
     }
     await waAvvia(); res.json(waStatoPubblico());
   } catch (e) { res.status(500).json({ error: e.message }); }
