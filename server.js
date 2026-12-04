@@ -20433,10 +20433,10 @@ async function waAvvia() {
       version,
       auth: { creds: auth.creds, keys: B.makeCacheableSignalKeyStore(auth.keys, logger) },
       logger,
-      // presentarsi come "computer desktop": solo cosi' WhatsApp manda lo storico delle chat
-      browser: (B.Browsers && B.Browsers.macOS) ? B.Browsers.macOS('Desktop') : ['Mac OS', 'Desktop', '14.4.1'],
+      // (provato "Desktop" + storico completo: WhatsApp chiude prima del QR, codice 428)
+      browser: ['Forte CRM', 'Chrome', '1.0'],
       markOnlineOnConnect: false,   // cosi' il telefono continua a suonare per i messaggi nuovi
-      syncFullHistory: true,        // poi tengo solo gli ultimi 6 mesi
+      syncFullHistory: false,       // WhatsApp manda comunque le chat recenti al collegamento
       shouldSyncHistoryMessage: () => true,
       generateHighQualityLinkPreview: false
     });
