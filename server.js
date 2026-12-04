@@ -20174,6 +20174,7 @@ const WA = {
   sock: null, stato: 'spento', qr: null, qrImg: null, numero: null, nome: null,
   dal: null, errore: null, avviando: null, tentativi: 0, coda: Promise.resolve(),
   ultimoInvio: 0, ultimoAvvisoChat: {}, fermato: false,
+  etichette: {},
   storico: { pacchetti: 0, chatRicevute: 0, msgRicevuti: 0, contatti: 0, msgSalvati: 0, chatSalvate: 0, ultimo: null, tipo: null, errore: null }
 };
 const WA_STATI_LETTURA = { 1: 'in attesa', 2: 'inviato', 3: 'consegnato', 4: 'letto', 5: 'ascoltato' };
@@ -20335,6 +20336,7 @@ async function waUnisciLid(lid, pn) {
   }
 }
 mongoose.connection.once('open', () => {
+  WaAuth.findById('etichette').lean().then(d => { if (d && d.dati) WA.etichette = Object.assign(JSON.parse(d.dati), WA.etichette); }).catch(() => {});
   WaChat.find({ lid: /@lid$/, jid: /@s\.whatsapp\.net$/ }, { jid: 1, lid: 1 }).lean()
     .then(l => l.forEach(c => { WA_LID_PN[c.lid] = c.jid; })).catch(() => {});
 });
@@ -20424,6 +20426,7 @@ async function waAvvia() {
   WA.avviando = (async () => {
     WA.stato = 'in collegamento'; WA.errore = null;
     const B = await import('@whiskeysockets/baileys');
+    WA.B = B;
     const creaSocket = B.default || B.makeWASocket;
     const pino = (await import('pino')).default;
     const logger = pino({ level: 'silent' });
@@ -20462,6 +20465,8 @@ async function waAvvia() {
         WA.nome = (sock.user && (sock.user.name || sock.user.verifiedName)) || null;
         WA.dal = new Date();
         console.log('WhatsApp collegato:', WA.numero);
+        // etichette e rubrica: se non le ho ancora, le richiedo a WhatsApp
+        if (!Object.keys(WA.etichette).length) setTimeout(() => waRisincronizza().catch(e => console.error('WhatsApp: risincronizzazione', e.message)), 20000);
         if (eraScollegato) waAvvisaBroker('✅ <b>WhatsApp</b> di nuovo collegato al CRM (' + waEscTg(WA.numero || '') + ').');
       }
       if (u.connection === 'close') {
@@ -20517,6 +20522,11 @@ async function waAvvia() {
       waSalvaStorico(chats || [], contacts || [], messages || [])
         .then(n => { st.msgSalvati += n.msg; st.chatSalvate += n.chat; })
         .catch(e => { st.errore = e.message; console.error('WhatsApp: storico non salvato', e.message); });
+    });
+    sock.ev.on('labels.edit', l => {
+      if (!l || !l.id) return;
+      if (l.deleted) delete WA.etichette[l.id]; else WA.etichette[l.id] = { id: l.id, nome: l.name, colore: l.color };
+      WaAuth.updateOne({ _id: 'etichette' }, { $set: { dati: JSON.stringify(WA.etichette) } }, { upsert: true }).catch(() => {});
     });
     sock.ev.on('lid-mapping.update', x => { if (x && x.lid && x.pn) waUnisciLid(x.lid, x.pn).catch(() => {}); });
     sock.ev.on('chats.upsert', lista => waSalvaStorico(lista || [], [], []).catch(() => {}));
@@ -20630,7 +20640,9 @@ async function waUtenteAutorizzato(token) {
   return c && c.ruolo === 'Broker' ? u : null;
 }
 async function waAuth(req, res, next) {
-  const u = await waUtenteAutorizzato(req.get('x-token') || req.query.t || (req.body && req.body.t));
+  const chiaveWa = req.get('x-token-wa');
+  const u = chiaveWa ? await utenteDaTokenWa(chiaveWa).catch(() => null)
+                     : await waUtenteAutorizzato(req.get('x-token') || req.query.t || (req.body && req.body.t));
   if (!u) return res.status(401).json({ error: 'WhatsApp: accesso riservato al Broker' });
   req.utenteWa = u;
   next();
@@ -20694,9 +20706,91 @@ app.post('/api/wa/letto', waAuth, async (req, res) => {
 app.post('/api/wa/invia', waAuth, async (req, res) => {
   try {
     const b = req.body || {};
-    res.json(await waInvia(b.a || b.jid || b.telefono, { testo: b.testo, mediaUrl: b.mediaUrl, mediaBase64: b.mediaBase64, nomeFile: b.nomeFile, mime: b.mime, da: req.utenteWa + ' (CRM)' }));
+    res.json(await waInvia(b.a || b.jid || b.telefono, { testo: b.testo, mediaUrl: b.mediaUrl, mediaBase64: b.mediaBase64, nomeFile: b.nomeFile, mime: b.mime, da: req.utenteWa + (req.get('x-token-wa') ? ' (automatico)' : ' (CRM)') }));
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
+async function waRisincronizza() {
+  if (WA.stato !== 'connesso' || !WA.sock || !WA.B) throw new Error('WhatsApp non è collegato');
+  const nomi = WA.B.ALL_WA_PATCH_NAMES || ['critical_block', 'critical_unblock_low', 'regular_high', 'regular_low', 'regular'];
+  await WA.sock.resyncAppState(nomi, true);
+  return { ok: true, etichette: Object.values(WA.etichette).map(e => e.nome) };
+}
+app.post('/api/wa/risincronizza', waAuth, async (req, res) => {
+  try { res.json(await waRisincronizza()); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+/* rubrica del telefono: salva/aggiorna il contatto (sincronizzato sul telefono) */
+async function waSalvaContatto(chi, nome, cognome) {
+  if (WA.stato !== 'connesso' || !WA.sock) throw new Error('WhatsApp non è collegato');
+  const jid = await waTrovaJid(chi);
+  const n = String(nome || '').trim(), c = String(cognome || '').trim();
+  if (!n && !c) throw new Error('Manca il nome');
+  await WA.sock.addOrEditContact(jid, { fullName: [n, c].filter(Boolean).join(' '), firstName: n || c, saveOnPrimaryAddressbook: true });
+  await WaChat.updateOne({ jid }, { $set: { nomeRubrica: [n, c].filter(Boolean).join(' '), telefono: waTelDaJid(jid) } }, { upsert: true });
+  return { ok: true, jid, nome: [n, c].filter(Boolean).join(' ') };
+}
+/* etichetta di WhatsApp Business (es. "Lead Real Advisor") */
+async function waMettiEtichetta(chi, etichetta) {
+  if (WA.stato !== 'connesso' || !WA.sock) throw new Error('WhatsApp non è collegato');
+  const jid = await waTrovaJid(chi);
+  const cerca = String(etichetta || '').trim().toLowerCase();
+  const e = Object.values(WA.etichette).find(x => String(x.nome || '').trim().toLowerCase() === cerca)
+         || Object.values(WA.etichette).find(x => String(x.nome || '').toLowerCase().includes(cerca));
+  if (!e) throw new Error('Etichetta "' + etichetta + '" non trovata. Etichette note: ' + (Object.values(WA.etichette).map(x => x.nome).join(', ') || 'nessuna (arrivano da WhatsApp al collegamento)'));
+  await WA.sock.addChatLabel(jid, e.id);
+  return { ok: true, jid, etichetta: e.nome };
+}
+/* risposte dei lead: per ogni {id, nome, telefono} guarda la chat salvata e dice se il cliente ha scritto
+   (stessa forma di REALADVISOR/leggi-chat-wa.js: {risposte:[{id,nome,titoloChat,anteprima,ultimoNostro,nonLetti}]}) */
+async function waRisposteLead(lead, giorni) {
+  const da = Date.now() - (Number(giorni) || 30) * 24 * 3600 * 1000;
+  const risposte = [], senzaChat = [];
+  for (const l of lead || []) {
+    let jid;
+    try { jid = waJidDaTelefono(l.telefono); } catch (e) { senzaChat.push({ id: l.id, motivo: 'telefono non valido' }); continue; }
+    const chat = await WaChat.findOne({ jid }).lean();
+    const msg = await WaMsg.find({ jid, ts: { $gte: da } }).sort({ ts: 1 }).lean();
+    if (!msg.length) { senzaChat.push({ id: l.id, nome: l.nome }); continue; }
+    const primoNostro = msg.find(m => m.daMe);
+    const delCliente = msg.filter(m => !m.daMe && (!primoNostro || m.ts > primoNostro.ts));
+    if (!delCliente.length) continue;
+    const ultimo = msg[msg.length - 1];
+    risposte.push({
+      id: l.id, nome: l.nome, telefono: waTelDaJid(jid), titoloChat: (chat && (chat.nomeRubrica || chat.nome)) || waTelDaJid(jid),
+      anteprima: delCliente.slice(-3).map(m => m.testo || '[' + m.tipo + ']').join(' / ').slice(0, 500),
+      ultimoNostro: !!ultimo.daMe, nonLetti: (chat && chat.nonLetti) ? String(chat.nonLetti) : '',
+      conversazione: msg.slice(-12).map(m => ({ quando: waOra(m.ts), da: m.daMe ? 'Noi' : 'Cliente', testo: m.testo || '[' + m.tipo + ']' }))
+    });
+  }
+  return { risposte, leadControllati: (lead || []).length, senzaChatSalvata: senzaChat.length };
+}
+app.post('/api/wa/contatto', waAuth, async (req, res) => {
+  try { res.json(await waSalvaContatto(req.body.a, req.body.nome, req.body.cognome)); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post('/api/wa/etichetta', waAuth, async (req, res) => {
+  try { res.json(await waMettiEtichetta(req.body.a, req.body.etichetta)); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.get('/api/wa/etichette', waAuth, (req, res) => res.json(Object.values(WA.etichette)));
+app.post('/api/wa/risposte', waAuth, async (req, res) => {
+  try { res.json(await waRisposteLead(req.body.lead, req.body.giorni)); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.get('/api/wa/leggi', waAuth, async (req, res) => {
+  try {
+    const jid = await waTrovaJid(req.query.a);
+    const chat = await WaChat.findOne({ jid }).lean();
+    const msg = await waLeggiChat(jid, req.query.quanti || 30);
+    res.json({ jid, telefono: waTelDaJid(jid), nome: chat && (chat.nomeRubrica || chat.nome), salvatoInRubrica: !!(chat && chat.nomeRubrica),
+      messaggi: msg.map(m => ({ quando: waOra(m.ts), ts: m.ts, da: m.daMe ? 'Noi' : 'Cliente', tipo: m.tipo, testo: m.testo, stato: m.daMe ? m.stato : undefined })) });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post('/api/wa/ha-whatsapp', waAuth, async (req, res) => {
+  try {
+    if (WA.stato !== 'connesso' || !WA.sock) throw new Error('WhatsApp non è collegato');
+    const jid = waJidDaTelefono(req.body.a);
+    const [r] = await WA.sock.onWhatsApp(jid);
+    res.json({ telefono: waTelDaJid(jid), whatsapp: !!(r && r.exists) });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
 /* link personale del connettore per Claude (claude.ai ➔ Impostazioni ➔ Connettori) */
 function firmaTokenWa(u) {
   const seg = process.env.APP_TOKEN_SECRET || process.env.MONGO_URI || 'forte-app';
