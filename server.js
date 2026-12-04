@@ -20498,7 +20498,19 @@ async function waAuth(req, res, next) {
 }
 const waStatoPubblico = () => ({ stato: WA.stato, qr: WA.qrImg, numero: WA.numero, nome: WA.nome, dal: WA.dal, errore: WA.errore });
 
-app.get('/api/wa/ping', (req, res) => res.json({ ok: true, stato: WA.stato }));
+app.get('/api/wa/ping', async (req, res) => {
+  const out = { ok: true, stato: WA.stato };
+  if (req.query.prova === '1') {   // controllo che le librerie si carichino (nessun collegamento)
+    try {
+      const B = await import('@whiskeysockets/baileys');
+      out.libreria = typeof (B.default || B.makeWASocket) === 'function';
+      out.qrcode = typeof require('qrcode').toDataURL === 'function';
+      try { out.versioneWa = (await B.fetchLatestBaileysVersion()).version.join('.'); } catch (e) { out.versioneWa = 'n/d'; }
+      out.node = process.version;
+    } catch (e) { out.libreria = false; out.errore = e.message; }
+  }
+  res.json(out);
+});
 app.get('/api/wa/stato', waAuth, (req, res) => res.json(waStatoPubblico()));
 app.post('/api/wa/collega', waAuth, async (req, res) => {
   try { await waAvvia(); res.json(waStatoPubblico()); } catch (e) { res.status(500).json({ error: e.message }); }
