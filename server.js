@@ -20819,7 +20819,25 @@ app.post('/api/wa/contatto', waAuth, async (req, res) => {
 app.post('/api/wa/etichetta', waAuth, async (req, res) => {
   try { res.json(await waMettiEtichetta(req.body.a, req.body.etichetta)); } catch (e) { res.status(400).json({ error: e.message }); }
 });
-app.get('/api/wa/diag', waAuth, (req, res) => res.json(WA.diag.slice().reverse()));
+app.get('/api/wa/diag', waAuth, (req, res) => {
+  let inCoda = null; try { inCoda = WA.sock && WA.sock.ev && WA.sock.ev.isBuffering ? WA.sock.ev.isBuffering() : null; } catch (e) {}
+  res.json({ eventiInCoda: inCoda, sbloccatiDaSolo: WA.sblocchi || 0, ultimoSblocco: WA.ultimoSblocco || null, eventi: WA.diag.slice().reverse() });
+});
+/* Baileys tiene gli eventi "in coda" finche' non finisce la sincronizzazione iniziale: se resta bloccato
+   (5 dic 2026: dopo un riavvio niente piu' messaggi dal telefono ne' conferme di lettura) li sblocco io */
+setInterval(() => {
+  try {
+    const ev = WA.sock && WA.sock.ev;
+    if (!ev || !ev.isBuffering || WA.stato !== 'connesso') { WA.codaDa = null; return; }
+    if (!ev.isBuffering()) { WA.codaDa = null; return; }
+    if (!WA.codaDa) { WA.codaDa = Date.now(); return; }
+    if (Date.now() - WA.codaDa > 40 * 1000) {
+      ev.flush(true);
+      WA.sblocchi = (WA.sblocchi || 0) + 1; WA.ultimoSblocco = new Date().toISOString(); WA.codaDa = null;
+      console.log('WhatsApp: eventi in coda sbloccati a mano');
+    }
+  } catch (e) { console.error('WhatsApp: sblocco coda fallito', e.message); }
+}, 15 * 1000);
 app.get('/api/wa/etichette', waAuth, (req, res) => res.json(Object.values(WA.etichette)));
 app.post('/api/wa/risposte', waAuth, async (req, res) => {
   try { res.json(await waRisposteLead(req.body.lead, req.body.giorni)); } catch (e) { res.status(400).json({ error: e.message }); }
