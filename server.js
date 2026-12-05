@@ -13971,7 +13971,8 @@ app.get('/api/pubblico/calendario/:utente', async (req, res) => {
       Incarico.find({}).limit(1500),
       Todo.find({}).limit(2000),
       OpenHouse.find({}).limit(600),
-      BancaDati.find({}).limit(3000)
+      // i piu' recenti prima: senza ordine, oltre il limite restavano fuori proprio i clienti nuovi
+      BancaDati.find({}).sort({ createdAt: -1 }).limit(6000)
     ]);
     const prenotazioniOH = await PrenotazioneOpenHouse.find({ stato: { $ne: 'Annullato' } }).limit(3000).catch(() => []);
     const sessioniFeed = await SessioneProposte.find({ stato: { $ne: 'Annullata' } }).limit(500).catch(() => []);
