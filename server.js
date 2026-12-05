@@ -20179,7 +20179,7 @@ const WA = {
   sock: null, stato: 'spento', qr: null, qrImg: null, numero: null, nome: null,
   dal: null, errore: null, avviando: null, tentativi: 0, coda: Promise.resolve(),
   ultimoInvio: 0, ultimoAvvisoChat: {}, fermato: false,
-  etichette: {},
+  etichette: {}, inviati: new Map(), contaReinvii: waCacheSemplice(),
   storico: { pacchetti: 0, chatRicevute: 0, msgRicevuti: 0, contatti: 0, msgSalvati: 0, chatSalvate: 0, ultimo: null, tipo: null, errore: null }
 };
 const WA_STATI_LETTURA = { 1: 'in attesa', 2: 'inviato', 3: 'consegnato', 4: 'letto', 5: 'ascoltato' };
@@ -20424,6 +20424,21 @@ async function waSalvaStorico(chats, contacts, messages) {
   return { msg: opsMsg.length, chat: Object.keys(perChat).length };
 }
 
+/* messaggi inviati tenuti per i reinvii (getMessage di Baileys) */
+function waCacheSemplice() {
+  const m = new Map();
+  return { get: k => m.get(k), set: (k, v) => { m.set(k, v); if (m.size > 5000) m.delete(m.keys().next().value); return true; },
+    del: k => m.delete(k), flushAll: () => m.clear() };
+}
+async function waMessaggioPerReinvio(key) {
+  try {
+    if (!key || !key.id) return undefined;
+    if (WA.inviati && WA.inviati.has(key.id)) return WA.inviati.get(key.id);
+    const m = await WaMsg.findOne({ id: key.id }).lean();
+    if (m && m.testo && (!m.tipo || m.tipo === 'testo' || m.tipo === 'text')) return { conversation: m.testo };
+  } catch (e) { console.error('WhatsApp getMessage', e.message); }
+  return undefined;
+}
 async function waAvvia() {
   if (WA.avviando) return WA.avviando;
   if (WA.sock && (WA.stato === 'connesso' || WA.stato === 'qr' || WA.stato === 'in collegamento')) return;
@@ -20451,7 +20466,11 @@ async function waAvvia() {
       markOnlineOnConnect: false,   // cosi' il telefono continua a suonare per i messaggi nuovi
       syncFullHistory: false,       // WhatsApp manda comunque le chat recenti al collegamento
       shouldSyncHistoryMessage: () => true,
-      generateHighQualityLinkPreview: false
+      generateHighQualityLinkPreview: false,
+      // quando il telefono del cliente non riesce a decifrare chiede di rimandare il messaggio:
+      // senza getMessage restava "In attesa del messaggio"
+      getMessage: waMessaggioPerReinvio,
+      msgRetryCounterCache: WA.contaReinvii
     });
     WA.sock = sock;
 
@@ -20606,6 +20625,10 @@ function waInvia(destinatario, { testo = '', mediaUrl = '', mediaBase64 = '', no
     } catch (e) { /* non e' indispensabile */ }
     const inviato = await sock.sendMessage(jid, contenuto);
     WA.ultimoInvio = Date.now();
+    if (inviato && inviato.key && inviato.message) {
+      WA.inviati.set(inviato.key.id, inviato.message);
+      if (WA.inviati.size > 2000) WA.inviati.delete(WA.inviati.keys().next().value);
+    }
     await waRegistra(inviato, { da, stato: 'inviato' }).catch(() => {});
     return { ok: true, jid, telefono: waTelDaJid(jid), id: inviato && inviato.key ? inviato.key.id : null };
   });
