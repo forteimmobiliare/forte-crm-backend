@@ -21675,12 +21675,14 @@ app.use((req, res, next) => {
   if (h === 'ilrogito.it') return res.redirect(301, 'https://www.ilrogito.it' + req.originalUrl);
   req._rogito = true;
   if (req.path.indexOf('/api/') === 0) return next();
-  if ((req.method === 'GET' || req.method === 'HEAD') && PAGINE_ROGITO.test(req.path)) { req.url = '/notaio' + req.url; return next(); }
+  const pr = req.path.replace(/\/+$/, '') || '/';
+  if ((req.method === 'GET' || req.method === 'HEAD') && (PAGINE_ROGITO.test(req.path) || (ROGITO_DATI.pagine && ROGITO_DATI.pagine[pr]))) { req.url = '/notaio' + req.url; return next(); }
   return res.redirect(302, '/');
 });
 try { const st = app._router && app._router.stack; if (st) { const l = st.pop(); const i = st.findIndex(x => x.name === 'expressInit'); st.splice(i >= 0 ? i + 1 : st.length, 0, l); } } catch (e) {}
 app.get('/notaio/pratica/:codice', mandaPaginaNotaio(PRATICA_NOTAIO_AREA_HTML));
 app.get(['/notaio/gestione', '/notaio/gestione/'], mandaPaginaNotaio(PRATICA_NOTAIO_GESTIONE_HTML));
+app.get(['/notaio/:pagina', '/notaio/:pagina/'], (req, res, next) => mandaRogito('/' + String(req.params.pagina).toLowerCase())(req, res, next));
 
 /* --------------------------------------------------------------- pubblico: nuova pratica */
 const NOTAIO_INVII = new Map();
