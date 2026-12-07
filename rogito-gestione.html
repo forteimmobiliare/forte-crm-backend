@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pratiche Notaio · gestione</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root { --bg:#17191d; --card:#202226; --card2:#26292e; --line:#2f3136; --txt:#e8ecf1; --mut:#a1a8b3; --oro:#C6A777; --pet:#0B3B4A; --ok:#00c875; --warn:#fdab3d; --ko:#e2445c; --blu:#579bfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font-family:'Plus Jakarta Sans', -apple-system, Segoe UI, Roboto, sans-serif; font-size:14px; }
+  button, input, select, textarea { font:inherit; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:14px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5; }
+  .pill { border:1px solid var(--line); background:var(--card); color:var(--mut); border-radius:20px; padding:7px 13px; cursor:pointer; font-weight:700; font-size:12.5px; }
+  .pill.on { background:var(--oro); color:var(--pet); border-color:var(--oro); }
+  .bar input { margin-left:auto; background:var(--card); border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:8px 12px; min-width:220px; }
+  .link-sito { color:var(--oro); font-size:12.5px; text-decoration:none; font-weight:700; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--mut); padding:10px 12px; border-bottom:1px solid var(--line); }
+  td { padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr.r { cursor:pointer; } tr.r:hover td { background:var(--card); }
+  .st { display:inline-block; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:800; color:#fff; }
+  .mb { width:110px; height:7px; background:var(--line); border-radius:4px; overflow:hidden; display:inline-block; vertical-align:middle; margin-right:6px; }
+  .mb i { display:block; height:100%; background:var(--ok); }
+  .vuoto { color:var(--mut); padding:50px; text-align:center; }
+  /* dettaglio */
+  #det { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; z-index:20; overflow:auto; }
+  #det .box { max-width:1100px; margin:24px auto; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  .tt { display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:14px; }
+  .tt h3 { margin:0; font-size:18px; } .tt h3 small { color:var(--oro); margin-right:8px; }
+  .x { background:none; border:0; color:var(--mut); font-size:22px; cursor:pointer; }
+  .g2 { display:grid; grid-template-columns:1.15fr .85fr; gap:18px; }
+  .sez { background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .sez h4 { margin:0 0 10px; font-size:13px; color:var(--oro); text-transform:uppercase; letter-spacing:.7px; }
+  .campi { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; }
+  .campi label { font-size:11.5px; color:var(--mut); display:block; }
+  .campi input, .campi select, .campi textarea { width:100%; background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:7px 9px; margin-top:3px; }
+  .campi .w2 { grid-column:span 2; }
+  .az { display:flex; gap:8px; flex-wrap:wrap; }
+  .b { border:0; border-radius:7px; padding:9px 13px; font-weight:800; font-size:12.5px; cursor:pointer; background:var(--oro); color:var(--pet); }
+  .b.s { background:var(--card); color:var(--txt); border:1px solid var(--line); }
+  .b.v { background:#25D366; color:#073; }
+  .b.r { background:transparent; color:var(--ko); border:1px solid var(--ko); }
+  .doc { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; background:var(--bg); }
+  .doc .h { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .doc .h b { font-size:13px; } .doc .h em { font-style:normal; font-size:11px; color:var(--mut); margin-left:6px; }
+  .doc select { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:5px; font-size:12px; }
+  .doc .ai { font-size:12px; color:var(--mut); margin-top:6px; line-height:1.5; }
+  .doc .ai.ko { color:#ffb3a3; }
+  .doc .dati { font-size:11.5px; color:#cfd6df; margin-top:4px; }
+  .doc .f { font-size:12px; margin-top:5px; display:flex; gap:8px; align-items:center; }
+  .doc .f a { color:var(--blu); text-decoration:none; }
+  .doc .riga2 { display:flex; gap:6px; margin-top:6px; align-items:center; }
+  .doc .riga2 input[type=text] { flex:1; background:var(--card); border:1px solid var(--line); color:var(--txt); border-radius:6px; padding:5px 8px; font-size:12px; }
+  .up { font-size:11.5px; color:var(--oro); cursor:pointer; font-weight:700; white-space:nowrap; }
+  .up input { display:none; }
+  .chat { max-height:300px; overflow:auto; display:flex; flex-direction:column; gap:6px; margin-bottom:8px; }
+  .m { padding:8px 10px; border-radius:8px; font-size:12.5px; line-height:1.45; white-space:pre-wrap; max-width:92%; }
+  .m.cliente { background:#3a2c22; align-self:flex-end; } .m.ai { background:var(--bg); } .m.staff { background:var(--pet); }
+  .m small { display:block; color:var(--mut); font-size:10.5px; margin-top:3px; }
+  .reg { font-size:12px; color:var(--mut); max-height:180px; overflow:auto; line-height:1.6; }
+  .ok { color:var(--ok); } .msgok { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ok); color:#042; padding:10px 18px; border-radius:8px; font-weight:800; display:none; z-index:40; }
+  @media (max-width:900px) { .g2 { grid-template-columns:1fr; } .campi { grid-template-columns:1fr; } .campi .w2 { grid-column:auto; } }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div id="elenco"><div class="vuoto">Carico le pratiche…</div></div>
+<div id="det"><div class="box" id="det-box"></div></div>
+<div class="msgok" id="msgok"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+var G = (function () {
+  var T = new URLSearchParams(location.search).get('t') || '';
+  if (!T) { try { T = (JSON.parse(localStorage.getItem('forte_crm_utente') || '{}').tokenApp) || ''; } catch (e) {} }
+  var STATI = ['Raccolta documenti', 'Documenti completi', 'Inviata al notaio', 'Rogitata', 'Annullata'];
+  var COL = { 'Raccolta documenti': '#fdab3d', 'Documenti completi': '#579bfc', 'Inviata al notaio': '#a25ddc', 'Rogitata': '#00c875', 'Annullata': '#676879' };
+  var STATI_DOC = ['Mancante', 'Caricato', 'Verificato', 'Da rivedere'];
+  var ELENCO = [], FILTRO = 'Tutte', CERCA = '', P = null;
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function data(d) { if (!d) return '—'; var x = new Date(d); return isNaN(x) ? d : x.toLocaleDateString('it-IT'); }
+  function quando(d) { var x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('it-IT') + ' ' + x.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); }
+  function ok(t) { var m = el('msgok'); m.textContent = t; m.style.display = 'block'; setTimeout(function () { m.style.display = 'none'; }, 1800); }
+  function api(url, opz) {
+    opz = opz || {}; opz.headers = Object.assign({ 'x-token': T }, opz.headers || {});
+    return fetch(url, opz).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Errore'); return d; }); });
+  }
+  function linkCliente(p) { return location.origin + '/notaio/pratica/' + p.codice; }
+  function tel(t) { var n = String(t || '').replace(/\D/g, ''); if (n.length === 10 && n[0] === '3') n = '39' + n; return n; }
+
+  function carica() {
+    if (!T) { el('elenco').innerHTML = '<div class="vuoto">Apri questa scheda dal CRM (serve il tuo accesso).</div>'; return; }
+    api('/api/notaio/pratiche').then(function (d) { ELENCO = d; disegna(); })
+      .catch(function (e) { el('elenco').innerHTML = '<div class="vuoto">' + esc(e.message) + '</div>'; });
+  }
+
+  function disegna() {
+    var conta = { Tutte: ELENCO.length }; STATI.forEach(function (s) { conta[s] = ELENCO.filter(function (p) { return p.stato === s; }).length; });
+    el('bar').innerHTML = ['Tutte'].concat(STATI).map(function (s) {
+      return '<button class="pill' + (FILTRO === s ? ' on' : '') + '" onclick="G.filtro(\'' + s + '\')">' + s + ' · ' + conta[s] + '</button>';
+    }).join('') + '<a class="link-sito" href="/notaio" target="_blank">Apri il sito ↗</a>' +
+      '<input id="cerca" placeholder="Cerca cliente, via, notaio…" value="' + esc(CERCA) + '" oninput="G.cerca(this.value)">';
+    var lista = ELENCO.filter(function (p) { return FILTRO === 'Tutte' || p.stato === FILTRO; }).filter(function (p) {
+      if (!CERCA) return true;
+      return JSON.stringify([p.cliente, p.immobile, p.notaio, p.numeroTesto]).toLowerCase().indexOf(CERCA.toLowerCase()) >= 0;
+    });
+    if (!lista.length) { el('elenco').innerHTML = '<div class="vuoto">Nessuna pratica' + (ELENCO.length ? ' con questo filtro' : ' ancora: arriveranno dal sito /notaio') + '.</div>'; return; }
+    el('elenco').innerHTML = '<table><thead><tr><th>N.</th><th>Cliente</th><th>Ruolo</th><th>Immobile</th><th>Rogito</th><th>Notaio</th><th>Documenti</th><th>Stato</th><th>Fattura</th></tr></thead><tbody>' +
+      lista.map(function (p) {
+        var ds = p.documentiStato || { pronti: 0, obbligatori: 0 }, pc = ds.obbligatori ? Math.round(ds.pronti / ds.obbligatori * 100) : 0;
+        var rev = (p.documenti || []).filter(function (d) { return d.stato === 'Da rivedere'; }).length;
+        return '<tr class="r" onclick="G.apri(\'' + p._id + '\')"><td style="color:var(--oro);font-weight:800">' + p.numeroTesto + '</td>' +
+          '<td><b>' + esc(p.cliente && p.cliente.nome) + '</b><br><span style="color:var(--mut);font-size:12px">' + esc(p.cliente && p.cliente.telefono) + '</span></td>' +
+          '<td>' + esc(p.ruolo) + '</td><td>' + esc([p.immobile && p.immobile.indirizzo, p.immobile && p.immobile.comune].filter(Boolean).join(', ')) + '</td>' +
+          '<td>' + data(p.dataRogito) + '</td><td>' + esc(p.notaio && p.notaio.nome || '—') + '</td>' +
+          '<td><span class="mb"><i style="width:' + pc + '%"></i></span>' + ds.pronti + '/' + ds.obbligatori + (rev ? ' <span style="color:var(--ko);font-weight:800">· ' + rev + ' da rivedere</span>' : '') + '</td>' +
+          '<td><span class="st" style="background:' + (COL[p.stato] || '#555') + '">' + esc(p.stato) + '</span></td>' +
+          '<td>' + esc(p.fattura && p.fattura.stato || '') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  function apri(id) {
+    api('/api/notaio/pratiche/' + id).then(function (p) { P = p; dettaglio(); el('det').style.display = 'block'; }).catch(function (e) { alert(e.message); });
+  }
+  function chiudi() { el('det').style.display = 'none'; P = null; carica(); }
+
+  function campo(lab, chiave, val, tipo, cl) {
+    return '<div class="' + (cl || '') + '"><label>' + lab + '<input ' + (tipo ? 'type="' + tipo + '" ' : '') + 'data-k="' + chiave + '" value="' + esc(val) + '" onchange="G.salvaCampo(this)"></label></div>';
+  }
+  function dettaglio() {
+    var p = P, d = p.documenti || [];
+    var h = '<div class="tt"><h3><small>' + p.numeroTesto + '</small>' + esc(p.cliente && p.cliente.nome) + ' · ' + esc(p.ruolo) + '</h3><button class="x" onclick="G.chiudi()">✕</button></div>';
+    h += '<div class="g2"><div>';
+    // azioni rapide
+    var mancanti = d.filter(function (x) { return !x.facoltativo && (x.stato === 'Mancante' || x.stato === 'Da rivedere'); });
+    h += '<div class="sez"><h4>Azioni</h4><div class="az">' +
+      '<button class="b v" onclick="G.waSollecito()">WhatsApp: documenti mancanti (' + mancanti.length + ')</button>' +
+      '<button class="b s" onclick="G.waLink()">WhatsApp: link area cliente</button>' +
+      '<button class="b s" onclick="G.copiaLink()">Copia link cliente</button>' +
+      '<button class="b" onclick="G.fascicolo()">⬇ Fascicolo PDF per il notaio</button>' +
+      '<button class="b s" onclick="G.mailNotaio()">Mail al notaio</button></div></div>';
+    // documenti
+    h += '<div class="sez"><h4>Documenti</h4>';
+    d.forEach(function (x, i) {
+      h += '<div class="doc"><div class="h"><div><b>' + esc(x.titolo) + '</b><em>' + x.per + (x.facoltativo ? ' · se serve' : '') + '</em></div>' +
+        '<select onchange="G.statoDoc(' + i + ', this.value)">' + STATI_DOC.map(function (s) { return '<option' + (s === x.stato ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>';
+      if (x.ai) {
+        var ko = !x.ai.corrisponde || (x.ai.problemi || []).length;
+        h += '<div class="ai' + (ko ? ' ko' : '') + '">🤖 ' + esc(x.ai.tipoRiconosciuto || '') + (ko ? ' — ' + esc((x.ai.problemi || []).join('; ') || 'non corrisponde') : ' — ok') + '</div>';
+        var dati = x.ai.dati || {}; var kk = Object.keys(dati);
+        if (kk.length) h += '<div class="dati">' + kk.slice(0, 10).map(function (k) { return '<b>' + esc(k) + ':</b> ' + esc(typeof dati[k] === 'object' ? JSON.stringify(dati[k]) : dati[k]); }).join(' · ') + '</div>';
+      }
+      (x.file || []).forEach(function (f) {
+        h += '<div class="f">📄 <a href="#" onclick="G.apriFile(\'' + f.id + '\');return false;">' + esc(f.nome) + '</a><span style="color:var(--mut)">' + (f.kb || 0) + ' KB' + (f.daStaff ? ' · staff' : '') + '</span></div>';
+      });
+      h += '<div class="riga2"><input type="text" placeholder="Nota per il cliente (la vede nella sua area)" value="' + esc(x.nota || '') + '" onchange="G.notaDoc(' + i + ', this.value)">' +
+        '<label class="up">＋ Carico io<input type="file" accept="application/pdf,image/*" onchange="G.caricaStaff(\'' + x.chiave + '\', this)"></label></div></div>';
+    });
+    h += '</div></div><div>';
+    // dati pratica
+    h += '<div class="sez"><h4>Pratica</h4><div class="campi">' +
+      '<div><label>Stato<select data-k="stato" onchange="G.salvaCampo(this)">' + STATI.map(function (s) { return '<option' + (s === p.stato ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label></div>' +
+      campo('Data rogito', 'dataRogito', p.dataRogito, 'date') +
+      campo('Cliente', 'cliente.nome', p.cliente && p.cliente.nome) + campo('Telefono', 'cliente.telefono', p.cliente && p.cliente.telefono) +
+      campo('Email', 'cliente.email', p.cliente && p.cliente.email, '', 'w2') +
+      campo('Indirizzo', 'immobile.indirizzo', p.immobile && p.immobile.indirizzo) + campo('Comune', 'immobile.comune', p.immobile && p.immobile.comune) +
+      campo('Prezzo €', 'prezzo', p.prezzo, 'number') + campo('Controparte', 'controparte.nome', p.controparte && p.controparte.nome) +
+      campo('Notaio', 'notaio.nome', p.notaio && p.notaio.nome) + campo('Tel. notaio', 'notaio.telefono', p.notaio && p.notaio.telefono) +
+      campo('Email notaio', 'notaio.email', p.notaio && p.notaio.email, 'email', 'w2') +
+      '<div><label>Fattura Valora<select data-k="fattura.stato" onchange="G.salvaCampo(this)">' + ['Da fatturare', 'Fatturata', 'Pagata', 'Non dovuta'].map(function (s) { return '<option' + (s === (p.fattura && p.fattura.stato) ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label></div>' +
+      campo('Importo €', 'fattura.importo', p.fattura && p.fattura.importo, 'number') +
+      '<div class="w2"><label>Note interne<textarea data-k="note" rows="3" onchange="G.salvaCampo(this)">' + esc(p.note) + '</textarea></label></div></div></div>';
+    // chat
+    h += '<div class="sez"><h4>Chat con il cliente</h4><div class="chat" id="g-chat">' + (p.chat || []).map(function (m) {
+      return '<div class="m ' + m.chi + '">' + esc(m.testo) + '<small>' + (m.chi === 'cliente' ? 'Cliente' : m.chi === 'staff' ? 'Staff' : 'AI') + ' · ' + quando(m.il) + '</small></div>';
+    }).join('') + '</div><div class="az"><input id="g-msg" style="flex:1;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:8px" placeholder="Scrivi al cliente (lo legge nella sua area)"><button class="b" onclick="G.scrivi()">Invia</button></div></div>';
+    // registro
+    h += '<div class="sez"><h4>Registro</h4><div class="reg">' + (p.registro || []).slice().reverse().map(function (r) { return quando(r.il) + ' — ' + esc(r.testo); }).join('<br>') + '</div></div>';
+    h += '<div class="az"><button class="b r" onclick="G.elimina()">Elimina pratica</button></div>';
+    h += '</div></div>';
+    el('det-box').innerHTML = h;
+    var c = el('g-chat'); if (c) c.scrollTop = c.scrollHeight;
+  }
+
+  function salva(corpo) { return api('/api/notaio/pratiche/' + P._id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(function (p) { P = p; ok('Salvato'); return p; }); }
+  function salvaCampo(inp) {
+    var k = inp.dataset.k, v = inp.value, corpo = {};
+    if (k.indexOf('.') > 0) { var a = k.split('.'); var o = Object.assign({}, P[a[0]] || {}); o[a[1]] = a[1] === 'importo' ? Number(v) || 0 : v; corpo[a[0]] = o; }
+    else corpo[k] = v;
+    salva(corpo).then(function () { if (k === 'stato') dettaglio(); }).catch(function (e) { alert(e.message); });
+  }
+  function statoDoc(i, v) { var d = P.documenti.slice(); d[i] = Object.assign({}, d[i], { stato: v }); salva({ documenti: d, registro: d[i].titolo + ' → ' + v }).then(dettaglio); }
+  function notaDoc(i, v) { var d = P.documenti.slice(); d[i] = Object.assign({}, d[i], { nota: v }); salva({ documenti: d }); }
+  function caricaStaff(chiave, input) {
+    var f = input.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      api('/api/notaio/pratiche/' + P._id + '/documento/' + chiave, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome: f.name, dati: r.result }) })
+        .then(function () { ok('Caricato'); apri(P._id); }).catch(function (e) { alert(e.message); });
+    };
+    r.readAsDataURL(f);
+  }
+  function apriFile(fid) {
+    fetch('/api/notaio/pratiche/' + P._id + '/file/' + fid, { headers: { 'x-token': T } }).then(function (r) { return r.blob(); })
+      .then(function (b) { window.open(URL.createObjectURL(b), '_blank'); });
+  }
+  function scrivi() {
+    var t = el('g-msg').value.trim(); if (!t) return;
+    salva({ messaggioStaff: t }).then(dettaglio).catch(function (e) { alert(e.message); });
+  }
+  function waSollecito() {
+    var manc = P.documenti.filter(function (x) { return !x.facoltativo && (x.stato === 'Mancante' || x.stato === 'Da rivedere'); });
+    var testo = 'Ciao ' + String(P.cliente.nome || '').split(' ')[0] + ', per la pratica del rogito' + (P.dataRogito ? ' del ' + data(P.dataRogito) : '') + ' ci mancano ancora:\n' +
+      manc.map(function (x) { return '• ' + x.titolo + (x.stato === 'Da rivedere' ? ' (da ricaricare)' : ''); }).join('\n') +
+      '\n\nPuoi caricarli anche con una foto da qui: ' + linkCliente(P) + '\nGrazie! Valora';
+    window.open('https://wa.me/' + tel(P.cliente.telefono) + '?text=' + encodeURIComponent(testo), '_blank');
+    salva({ registro: 'Sollecito WhatsApp documenti mancanti (' + manc.length + ')' });
+  }
+  function waLink() {
+    var testo = 'Ciao ' + String(P.cliente.nome || '').split(' ')[0] + ', ecco la tua area per la pratica del notaio: ' + linkCliente(P) + '\nQui vedi i documenti da caricare e puoi farci domande. Valora';
+    window.open('https://wa.me/' + tel(P.cliente.telefono) + '?text=' + encodeURIComponent(testo), '_blank');
+  }
+  function copiaLink() { navigator.clipboard.writeText(linkCliente(P)).then(function () { ok('Link copiato'); }); }
+  function mailNotaio() {
+    var corpo = 'Gentile Notaio,\n\nle inviamo il fascicolo della pratica ' + P.numeroTesto + ' per la compravendita di ' +
+      [P.immobile.indirizzo, P.immobile.comune].filter(Boolean).join(', ') + (P.prezzo ? ' (prezzo € ' + Number(P.prezzo).toLocaleString('it-IT') + ')' : '') +
+      (P.dataRogito ? ', rogito previsto il ' + data(P.dataRogito) : '') + '.\n\nCliente: ' + P.cliente.nome + ' (' + P.ruolo.toLowerCase() + '), tel. ' + P.cliente.telefono +
+      '\n\nDocumenti allegati:\n' + P.documenti.filter(function (x) { return (x.file || []).length; }).map(function (x) { return '- ' + x.titolo; }).join('\n') +
+      '\n\nRestiamo a disposizione.\nCordiali saluti';
+    location.href = 'mailto:' + encodeURIComponent(P.notaio && P.notaio.email || '') + '?subject=' + encodeURIComponent('Pratica ' + P.numeroTesto + ' – documenti per il rogito') + '&body=' + encodeURIComponent(corpo);
+  }
+  function elimina() {
+    if (!confirm('Elimino definitivamente la pratica ' + P.numeroTesto + ' con tutti i documenti caricati? Non si può annullare.')) return;
+    api('/api/notaio/pratiche/' + P._id, { method: 'DELETE' }).then(function () { ok('Eliminata'); chiudi(); }).catch(function (e) { alert(e.message); });
+  }
+
+  /* Fascicolo: una copertina con l'indice, poi tutti i documenti in ordine, in un unico PDF */
+  function fascicolo() {
+    if (!window.PDFLib) return alert('Libreria PDF non caricata, riprova.');
+    var L = window.PDFLib, b = document.activeElement; ok('Preparo il fascicolo…');
+    var conFile = P.documenti.filter(function (x) { return (x.file || []).length; });
+    L.PDFDocument.create().then(function (doc) {
+      return doc.embedFont(L.StandardFonts.Helvetica).then(function (font) {
+        return doc.embedFont(L.StandardFonts.HelveticaBold).then(function (bold) {
+          var pag = doc.addPage([595, 842]), y = 780, saltati = [];
+          var pulisci = function (s) { return String(s || '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\xA0-\xFF]/g, ''); };
+          pag.drawText(pulisci('Pratica ' + P.numeroTesto + ' - fascicolo per il rogito'), { x: 50, y: y, size: 18, font: bold }); y -= 28;
+          [['Immobile', [P.immobile.indirizzo, P.immobile.comune].filter(Boolean).join(', ')], ['Cliente', P.cliente.nome + ' (' + P.ruolo + ')'], ['Telefono', P.cliente.telefono],
+           ['Prezzo', P.prezzo ? 'EUR ' + Number(P.prezzo).toLocaleString('it-IT') : '-'], ['Rogito previsto', data(P.dataRogito)], ['Notaio', (P.notaio && P.notaio.nome) || '-']]
+            .forEach(function (r) { pag.drawText(pulisci(r[0] + ': ' + r[1]), { x: 50, y: y, size: 11, font: font }); y -= 17; });
+          y -= 10; pag.drawText('Indice dei documenti', { x: 50, y: y, size: 13, font: bold }); y -= 20;
+          conFile.forEach(function (x, i) { pag.drawText(pulisci((i + 1) + '. ' + x.titolo + ' (' + x.file.length + ' file) - ' + x.stato), { x: 56, y: y, size: 10, font: font }); y -= 15; });
+          var manc = P.documenti.filter(function (x) { return !x.facoltativo && !(x.file || []).length; });
+          if (manc.length) { y -= 10; pag.drawText('Ancora mancanti:', { x: 50, y: y, size: 11, font: bold }); y -= 16; manc.forEach(function (x) { pag.drawText(pulisci('- ' + x.titolo), { x: 56, y: y, size: 10, font: font }); y -= 14; }); }
+          var catena = Promise.resolve();
+          conFile.forEach(function (x) {
+            x.file.forEach(function (f) {
+              catena = catena.then(function () {
+                return fetch('/api/notaio/pratiche/' + P._id + '/file/' + f.id, { headers: { 'x-token': T } }).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+                  if (/pdf/.test(f.mime)) return L.PDFDocument.load(buf, { ignoreEncryption: true }).then(function (src) {
+                    return doc.copyPages(src, src.getPageIndices()).then(function (pp) { pp.forEach(function (p) { doc.addPage(p); }); });
+                  });
+                  if (/jpe?g/.test(f.mime) || /png/.test(f.mime)) return (/png/.test(f.mime) ? doc.embedPng(buf) : doc.embedJpg(buf)).then(function (img) {
+                    var p = doc.addPage([595, 842]), k = Math.min(535 / img.width, 760 / img.height);
+                    p.drawText(pulisci(x.titolo), { x: 30, y: 815, size: 10, font: bold });
+                    p.drawImage(img, { x: (595 - img.width * k) / 2, y: 30 + (760 - img.height * k) / 2, width: img.width * k, height: img.height * k });
+                  });
+                  saltati.push(f.nome);
+                }).catch(function () { saltati.push(f.nome); });
+              });
+            });
+          });
+          return catena.then(function () { return doc.save(); }).then(function (bytes) {
+            var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+            a.download = 'Fascicolo-' + P.numeroTesto + '-' + pulisci(P.cliente.nome).replace(/\s+/g, '-') + '.pdf'; a.click();
+            if (saltati.length) alert('Non inseriti nel fascicolo (formato non supportato): ' + saltati.join(', '));
+          });
+        });
+      });
+    }).catch(function (e) { alert('Fascicolo non riuscito: ' + e.message); });
+  }
+
+  carica();
+  return { filtro: function (s) { FILTRO = s; disegna(); }, cerca: function (v) { CERCA = v; disegna(); var c = el('cerca'); c.focus(); c.setSelectionRange(v.length, v.length); },
+    apri: apri, chiudi: chiudi, salvaCampo: salvaCampo, statoDoc: statoDoc, notaDoc: notaDoc, caricaStaff: caricaStaff, apriFile: apriFile, scrivi: scrivi,
+    waSollecito: waSollecito, waLink: waLink, copiaLink: copiaLink, mailNotaio: mailNotaio, elimina: elimina, fascicolo: fascicolo };
+})();
+</script>
+</body>
+</html>

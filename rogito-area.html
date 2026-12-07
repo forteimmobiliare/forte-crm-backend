@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ilrogito.it · La tua pratica per il rogito</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F2E25">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#0F2E25; --navy2:#1B5E4A; --coral:#1F6B4F; --coral2:#2E8467; --bg:#F7F4EE; --line:#E4DED2; --txt:#1B2521; --mute:#66736D; --ok:#1F9D6B; --warn:#D98A00; --ko:#C62828; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--txt); font-family:Figtree, system-ui, -apple-system, Segoe UI, sans-serif; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:860px; margin:0 auto; padding-left:16px; padding-right:16px; }
+  header { background:var(--navy); color:#fff; padding-bottom:70px; }
+  .top { display:flex; align-items:center; justify-content:space-between; height:64px; }
+  .logo { display:flex; align-items:center; gap:10px; font-weight:800; font-size:20px; }
+  .logo { font-family:Fraunces, Georgia, serif; } .logo i { width:28px; height:28px; border-radius:8px; background:#D6F36B; color:#0F2E25; display:grid; place-items:center; font-style:normal; font-size:14px; }
+  .num { font-size:13px; color:#A9C4B7; }
+  h1 { font-family:Fraunces, Georgia, serif; font-weight:600; font-size:28px; margin:16px 0 6px; letter-spacing:-.5px; }
+  .meta { color:#BFD3C9; font-size:14px; line-height:1.6; }
+  .card { background:#fff; border-radius:18px; box-shadow:0 14px 40px rgba(10,20,45,.10); padding:20px; margin-bottom:16px; }
+  .su { margin-top:-56px; }
+  .prog { display:flex; align-items:center; gap:14px; }
+  .barra { flex:1; height:10px; background:var(--line); border-radius:6px; overflow:hidden; }
+  .barra i { display:block; height:100%; background:linear-gradient(90deg,var(--coral2),var(--coral)); border-radius:6px; transition:width .5s; }
+  .prog b { font-size:15px; white-space:nowrap; }
+  .stato { display:inline-block; padding:4px 10px; border-radius:20px; font-size:12px; font-weight:800; background:#EEF0F5; color:var(--navy2); }
+  .avviso { background:#FFF8E6; border:1px solid #F5D89A; color:#7A5300; border-radius:12px; padding:12px 14px; font-size:13.5px; line-height:1.5; margin-top:14px; }
+  .avviso .az { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .mini { border:0; border-radius:10px; padding:9px 14px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; background:var(--navy); color:#fff; }
+  .mini.chiaro { background:#EEF0F5; color:var(--navy2); }
+  h2 { font-size:17px; margin:4px 0 12px; color:var(--navy); }
+  .doc { border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+  .doc.ok { border-color:#BFE6D5; background:#F5FBF8; }
+  .doc.rev { border-color:#F5C7B8; background:#FFF6F3; }
+  .doc-top { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+  .doc-top b { font-size:14.5px; line-height:1.35; }
+  .doc-top em { font-style:normal; font-size:11px; color:var(--mute); font-weight:600; display:block; margin-top:2px; }
+  .badge { flex:none; font-size:11px; font-weight:800; padding:4px 9px; border-radius:20px; white-space:nowrap; }
+  .b-mancante { background:#EEF0F5; color:var(--mute); }
+  .b-caricato { background:#E3F1FF; color:#1E5FA8; }
+  .b-verificato { background:#DDF4EA; color:var(--ok); }
+  .b-rivedere { background:#FFE4DB; color:#B23A12; }
+  .aiuto { font-size:13px; color:var(--mute); margin:6px 0 0; line-height:1.5; }
+  .ai { font-size:13px; margin-top:8px; line-height:1.5; padding:8px 10px; border-radius:10px; background:#F1F3F8; }
+  .ai.ko { background:#FFE9E2; color:#8A2A0C; }
+  .ai ul { margin:4px 0 0; padding-left:18px; }
+  .file { display:flex; align-items:center; gap:8px; font-size:13px; margin-top:8px; }
+  .file a { color:var(--navy2); text-decoration:none; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+  .file button { border:0; background:none; color:var(--ko); cursor:pointer; font-size:16px; }
+  .carica { display:inline-flex; align-items:center; gap:6px; margin-top:10px; background:var(--coral); color:#fff; border-radius:10px; padding:9px 14px; font-size:13px; font-weight:800; cursor:pointer; }
+  .carica input { display:none; }
+  .carica.wait { opacity:.6; pointer-events:none; }
+  .chat { max-height:420px; overflow:auto; display:flex; flex-direction:column; gap:8px; padding:4px 2px; }
+  .msg { max-width:86%; padding:10px 13px; border-radius:14px; font-size:14px; line-height:1.5; white-space:pre-wrap; }
+  .msg.cliente { align-self:flex-end; background:var(--coral); color:#fff; border-bottom-right-radius:4px; }
+  .msg.ai { align-self:flex-start; background:#F1F3F8; border-bottom-left-radius:4px; }
+  .msg.staff { align-self:flex-start; background:var(--navy); color:#fff; border-bottom-left-radius:4px; }
+  .msg small { display:block; font-size:10.5px; opacity:.7; margin-top:4px; }
+  .scrivi { display:flex; gap:8px; margin-top:12px; }
+  .scrivi textarea { flex:1; min-height:46px; max-height:120px; border:1.5px solid var(--line); border-radius:12px; padding:12px; font:inherit; font-size:15px; resize:vertical; outline:none; }
+  .scrivi textarea:focus { border-color:var(--coral); }
+  .scrivi button { border:0; border-radius:12px; background:var(--coral); color:#fff; font-weight:800; padding:0 18px; cursor:pointer; font:inherit; }
+  .riep { display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; font-size:14px; }
+  .riep span { color:var(--mute); font-size:12px; display:block; }
+  .errore { color:var(--ko); padding:40px 0; text-align:center; }
+  footer { color:var(--mute); font-size:12px; text-align:center; padding-top:16px; padding-bottom:40px; line-height:1.6; }
+  @media (max-width:600px) { .riep { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top"><div class="logo"><i>✓</i><span>ilrogito<span style="opacity:.55">.it</span></span></div><div class="num" id="numero"></div></div>
+  <div class="wrap">
+    <h1 id="titolo">La tua pratica</h1>
+    <div class="meta" id="meta"></div>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <div class="card su"><div class="prog"><div class="barra"><i id="barra" style="width:0"></i></div><b id="conta">…</b></div></div>
+</main>
+
+<footer class="wrap">ilrogito.it · Il tuo consulente per il rogito<br>Questa pagina è personale: non condividere il link con chi non deve vedere i tuoi documenti.</footer>
+
+<script>
+(function () {
+  var CODICE = location.pathname.split('/').filter(Boolean).pop();
+  var P = null, invioChat = false;
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function eur(n) { return '€ ' + Math.round(n || 0).toLocaleString('it-IT'); }
+  function data(d) { if (!d) return ''; var x = new Date(d); return isNaN(x) ? d : x.toLocaleDateString('it-IT'); }
+  function ora(d) { var x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('it-IT') + ' ' + x.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); }
+
+  function carica() {
+    return fetch('/api/pubblico/notaio/pratica/' + CODICE).then(function (r) { if (!r.ok) throw new Error('nf'); return r.json(); })
+      .then(function (d) { P = d; disegna(); })
+      .catch(function () { el('app').innerHTML = '<div class="errore">Pratica non trovata. Controlla il link che hai ricevuto.</div>'; });
+  }
+
+  function badge(st) {
+    var c = { 'Mancante': 'mancante', 'Caricato': 'caricato', 'Verificato': 'verificato', 'Da rivedere': 'rivedere' }[st] || 'mancante';
+    var t = { 'Caricato': 'Caricato · in controllo' }[st] || st;
+    return '<span class="badge b-' + c + '">' + t + '</span>';
+  }
+
+  function disegna() {
+    el('numero').textContent = 'Pratica ' + P.numero;
+    el('titolo').textContent = 'Ciao ' + String(P.cliente && P.cliente.nome || '').split(' ')[0] + ', ecco la tua pratica';
+    el('meta').innerHTML = esc([P.immobile && P.immobile.indirizzo, P.immobile && P.immobile.comune].filter(Boolean).join(', ') || 'Immobile da indicare') +
+      ' · ' + esc(P.ruolo === 'Entrambi' ? 'acquirente e venditore' : P.ruolo.toLowerCase()) + '<br>' +
+      'Rogito: <b>' + (P.dataRogito ? data(P.dataRogito) : 'data da fissare') + '</b>' + (P.notaio && P.notaio.nome ? ' · Notaio: <b>' + esc(P.notaio.nome) + '</b>' : '');
+    var obb = P.documenti.filter(function (d) { return !d.facoltativo; });
+    var pronti = obb.filter(function (d) { return d.stato === 'Verificato' || d.stato === 'Caricato'; }).length;
+    var h = '<div class="card su"><div class="prog"><div class="barra"><i id="barra"></i></div><b>' + pronti + ' di ' + obb.length + ' documenti</b></div>' +
+      '<div style="margin-top:10px"><span class="stato">' + esc(P.stato) + '</span></div>';
+    if (/nuova=1/.test(location.search)) {
+      h += '<div class="avviso"><b>Salva questo link:</b> è la tua area personale, ci torni quando vuoi per caricare i documenti e vedere a che punto siamo.' +
+        '<div class="az"><button class="mini" onclick="PA.copia()">Copia il link</button><button class="mini chiaro" onclick="PA.whatsapp()">Mandalo a me su WhatsApp</button></div></div>';
+    }
+    h += '</div>';
+
+    ['Venditore', 'Acquirente'].forEach(function (per) {
+      var lista = P.documenti.filter(function (d) { return d.per === per; });
+      if (!lista.length) return;
+      h += '<div class="card"><h2>' + (per === 'Venditore' ? 'Documenti di chi vende' : 'Documenti di chi compra') + '</h2>';
+      lista.forEach(function (d) {
+        var cl = d.stato === 'Verificato' ? ' ok' : d.stato === 'Da rivedere' ? ' rev' : '';
+        h += '<div class="doc' + cl + '"><div class="doc-top"><div><b>' + esc(d.titolo) + '</b>' + (d.facoltativo ? '<em>Solo se serve nel tuo caso</em>' : '') + '</div>' + badge(d.stato) + '</div>';
+        h += '<p class="aiuto">' + esc(d.aiuto) + '</p>';
+        if (d.nota) h += '<div class="ai"><b>Nota dello staff:</b> ' + esc(d.nota) + '</div>';
+        if (d.ai) {
+          var ko = !d.ai.corrisponde || (d.ai.problemi || []).length;
+          h += '<div class="ai' + (ko ? ' ko' : '') + '">🤖 ' + esc(d.ai.messaggio || (ko ? 'C’è qualcosa da sistemare.' : 'Documento controllato.')) +
+            ((d.ai.problemi || []).length ? '<ul>' + d.ai.problemi.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+        }
+        (d.file || []).forEach(function (f) {
+          h += '<div class="file">📄 <a href="/api/pubblico/notaio/pratica/' + CODICE + '/file/' + f.id + '" target="_blank">' + esc(f.nome) + '</a>' +
+            (d.stato !== 'Verificato' && !f.daStaff ? '<button title="Togli" onclick="PA.togli(\'' + d.chiave + '\',\'' + f.id + '\')">✕</button>' : '') + '</div>';
+        });
+        if (d.stato !== 'Verificato') {
+          h += '<label class="carica" id="car-' + d.chiave + '">＋ ' + ((d.file || []).length ? 'Aggiungi pagina o file' : 'Carica foto o PDF') +
+            '<input type="file" accept="application/pdf,image/*" multiple onchange="PA.carica(\'' + d.chiave + '\', this)"></label>';
+        }
+        h += '</div>';
+      });
+      h += '</div>';
+    });
+
+    if (P.preventivo && P.preventivo.totaleMin) {
+      var v = P.preventivo;
+      h += '<div class="card"><h2>Il tuo preventivo</h2><div class="riep">' +
+        '<div><span>Prezzo</span>' + eur(v.prezzo) + '</div><div><span>Imposte</span>' + eur(v.imposte) + '</div>' +
+        '<div><span>Notaio (stima, IVA inclusa)</span>' + eur(v.notaioMin) + ' – ' + eur(v.notaioMax) + '</div>' +
+        '<div><span>Totale rogito</span><b>' + eur(v.totaleMin) + ' – ' + eur(v.totaleMax) + '</b></div>' +
+        '<div><span>Consulente per il rogito (fattura separata)</span>' + eur(v.pratica || 300) + '</div></div></div>';
+    }
+
+    h += '<div class="card"><h2>Assistente della pratica</h2><div class="chat" id="chat">' +
+      (P.chat || []).map(function (m) {
+        return '<div class="msg ' + (m.chi === 'cliente' ? 'cliente' : m.chi === 'staff' ? 'staff' : 'ai') + '">' + esc(m.testo) +
+          '<small>' + (m.chi === 'staff' ? 'Il tuo consulente · ' : m.chi === 'ai' ? 'Assistente · ' : '') + ora(m.il) + '</small></div>';
+      }).join('') + '</div>' +
+      '<div class="scrivi"><textarea id="domanda" placeholder="Es. dove chiedo l’estratto di matrimonio?"></textarea><button onclick="PA.chiedi()">Invia</button></div></div>';
+    el('app').innerHTML = h;
+    setTimeout(function () { el('barra').style.width = (obb.length ? Math.round(pronti / obb.length * 100) : 0) + '%'; }, 50);
+    var c = el('chat'); if (c) c.scrollTop = c.scrollHeight;
+  }
+
+  /* Le foto le rimpicciolisco prima di mandarle: dal telefono arrivano da 5-10 MB */
+  function leggiFile(f) {
+    return new Promise(function (ok, ko) {
+      var r = new FileReader(); r.onerror = ko;
+      r.onload = function () {
+        if (!/^image\//.test(f.type) || f.size < 900000) return ok(r.result);
+        var img = new Image();
+        img.onload = function () {
+          var max = 2200, k = Math.min(1, max / Math.max(img.width, img.height));
+          var cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          ok(cv.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = function () { ok(r.result); };
+        img.src = r.result;
+      };
+      r.readAsDataURL(f);
+    });
+  }
+
+  window.PA = {
+    carica: function (chiave, input) {
+      var files = [].slice.call(input.files || []); if (!files.length) return;
+      var lab = el('car-' + chiave); lab.classList.add('wait'); lab.firstChild.nodeValue = '⏳ Carico e controllo… ';
+      var catena = Promise.resolve();
+      files.forEach(function (f) {
+        catena = catena.then(function () { return leggiFile(f); }).then(function (dati) {
+          var nome = f.name; if (/^data:image\/jpeg/.test(dati) && !/\.jpe?g$/i.test(nome)) nome = nome.replace(/\.[^.]+$/, '') + '.jpg';
+          return fetch('/api/pubblico/notaio/pratica/' + CODICE + '/documento/' + chiave, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nome: nome, dati: dati }) }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Errore'); }); });
+        });
+      });
+      catena.then(carica).catch(function (e) { alert(e.message); carica(); });
+    },
+    togli: function (chiave, fid) {
+      if (!confirm('Tolgo questo file?')) return;
+      fetch('/api/pubblico/notaio/pratica/' + CODICE + '/documento/' + chiave + '/' + fid, { method: 'DELETE' })
+        .then(function (r) { return r.json(); }).then(function (d) { if (d.error) alert(d.error); carica(); });
+    },
+    chiedi: function () {
+      var t = el('domanda').value.trim(); if (!t || invioChat) return;
+      invioChat = true;
+      var c = el('chat'); c.insertAdjacentHTML('beforeend', '<div class="msg cliente">' + esc(t) + '</div><div class="msg ai" id="pensa">Sto scrivendo…</div>'); c.scrollTop = c.scrollHeight;
+      el('domanda').value = '';
+      fetch('/api/pubblico/notaio/pratica/' + CODICE + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ testo: t }) })
+        .then(function (r) { return r.json(); }).then(function () { invioChat = false; carica(); })
+        .catch(function () { invioChat = false; var p = el('pensa'); if (p) p.textContent = 'Non riesco a rispondere ora, riprova tra poco.'; });
+    },
+    copia: function () {
+      var u = location.origin + location.pathname;
+      (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { alert('Link copiato'); }, function () { prompt('Copia il link:', u); });
+    },
+    whatsapp: function () {
+      var u = location.origin + location.pathname;
+      location.href = 'https://wa.me/?text=' + encodeURIComponent('La mia pratica per il rogito (ilrogito.it): ' + u);
+    }
+  };
+  carica();
+})();
+</script>
+</body>
+</html>
