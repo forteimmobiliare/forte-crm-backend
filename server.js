@@ -21138,6 +21138,10 @@ app.get('/api/waba/stato', waAuth, async (req, res) => {
     if (out.token && out.wabaId) {
       const n = await waba('GET', out.wabaId + '/phone_numbers?fields=id,display_phone_number,verified_name,quality_rating,code_verification_status,messaging_limit_tier,name_status,status');
       out.numeri = n.data || [];
+      // l'account WhatsApp deve essere iscritto all'app, se no Meta non manda i messaggi al webhook
+      let iscr = await waba('GET', out.wabaId + '/subscribed_apps').catch(() => ({ data: [] }));
+      if (!(iscr.data || []).length) { await waba('POST', out.wabaId + '/subscribed_apps').catch(e => { out.erroreIscrizione = e.message; }); iscr = await waba('GET', out.wabaId + '/subscribed_apps').catch(() => ({ data: [] })); }
+      out.appIscritte = (iscr.data || []).map(a => (a.whatsapp_business_api_data || {}).name || (a.whatsapp_business_api_data || {}).id || 'app');
     }
     if (out.token && out.phoneId) out.numero = await waba('GET', out.phoneId + '?fields=display_phone_number,verified_name,quality_rating,messaging_limit_tier,name_status,status,throughput');
   } catch (e) { out.errore = e.message; }
