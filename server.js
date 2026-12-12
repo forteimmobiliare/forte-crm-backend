@@ -5147,7 +5147,9 @@ async function elencoConsulentiOH(oh) {
   if (!lista.length) lista.push('');
   const n = lista.length;
   const cons = await Consulente.find({ utente: { $in: lista.filter(Boolean) } }, { utente: 1, nomeCognome: 1 }).catch(() => []);
-  const nomeDi = (u) => { const c = (cons || []).find(x => x.utente === u); return c ? c.nomeCognome : u; };
+  // il cliente vede il nome con le iniziali maiuscole anche se in anagrafica e' scritto minuscolo
+  const maiuscole = (s) => String(s || '').replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  const nomeDi = (u) => { const c = (cons || []).find(x => x.utente === u); return c ? maiuscole(c.nomeCognome) : u; };
   return lista.map((u, i) => ({ utente: u, nome: nomeDi(u), offset: Math.round(i * step / n) }));
 }
 
