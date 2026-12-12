@@ -13074,8 +13074,12 @@ app.post('/api/banca-dati/:id/primo-contatto', async (req, res) => {
        mandata da Alessandro. Lo stato resta "Da Fix" (il consulente la deve
        ancora lavorare e la cerca li', nel CRM e nell'app: dal 2/12 le vedeva
        sparire in "In Attesa"); si segna solo presaInCaricoIl, che la toglie
-       dalla coda del WhatsApp. */
-    if (String(r.consulente || '').trim() !== BROKER_WHATSAPP) {
+       dalla coda del WhatsApp.
+       SOLO per il WhatsApp AUTOMATICO (coda-richieste.py manda automatico:true):
+       se e' il consulente a scrivere a mano dall'app (es. Daniela), la sua
+       richiesta deve passare "In Attesa senza risposta" (12/12). */
+    const automatico = !!(req.body && req.body.automatico);
+    if (automatico && String(r.consulente || '').trim() !== BROKER_WHATSAPP) {
       if (!r.presaInCaricoIl) {
         r.presaInCaricoIl = oggi;
         const nota = 'WhatsApp presa in carico (da Alessandro) il ' + _dataIta(oggi);
